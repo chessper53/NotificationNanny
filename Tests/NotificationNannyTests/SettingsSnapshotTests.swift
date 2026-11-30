@@ -14,6 +14,8 @@ struct SettingsSnapshotTests {
 
     nonisolated static let visualReview = ProcessInfo.processInfo.environment["NN_VISUAL_REVIEW"] == "1"
 
+    nonisolated static let checkStability = ProcessInfo.processInfo.environment["NN_SNAPSHOT_STABILITY"] == "1"
+
     // Website capture size excludes the sidebar from the original 660 by 640 point window.
     static let paneSize = NSSize(width: 509, height: 640)
 
@@ -24,6 +26,11 @@ struct SettingsSnapshotTests {
     func renderEveryTab() throws {
         let directory = URL(fileURLWithPath: try #require(Self.outputDirectory), isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let stabilityDirectory = directory.appendingPathComponent("stability", isDirectory: true)
+        if Self.checkStability {
+            try FileManager.default.createDirectory(at: stabilityDirectory, withIntermediateDirectories: true)
+        }
 
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
@@ -72,8 +79,22 @@ struct SettingsSnapshotTests {
                         .environmentObject(settings)
                         .environmentObject(repositioner)
                         .environmentObject(launchAtLogin)
+                        // Fixed delays cannot guarantee a spring has reached identical pixels.
+                        .transaction { transaction in
+                            if Self.visualReview {
+                                transaction.animation = nil
+                                transaction.disablesAnimations = true
+                            }
+                        }
+                    let name = "\(tab.name)\(suffix)\(variant.suffix).png"
+                    FileHandle.standardError.write(Data("[snapshot] Rendering \(name)\n".utf8))
                     let png = try render(pane, appearance: appearance, clicks: tab.clicks, size: variant.size, active: variant.active)
-                    try png.write(to: directory.appendingPathComponent("\(tab.name)\(suffix)\(variant.suffix).png"))
+                    try png.write(to: directory.appendingPathComponent(name))
+                    if Self.checkStability {
+                        // Rehost the view to exercise its initial layout and appearance again.
+                        let repeated = try render(pane, appearance: appearance, clicks: tab.clicks, size: variant.size, active: variant.active)
+                        try repeated.write(to: stabilityDirectory.appendingPathComponent(name))
+                    }
                 }
             }
         }

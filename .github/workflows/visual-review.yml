@@ -60,6 +60,16 @@ jobs:
         run: scripts/visual-tests/render.sh "$GITHUB_WORKSPACE/artifacts/current"
       - name: Compare (differences are advisory)
         run: python3 current/scripts/visual-tests/compare.py artifacts/baseline artifacts/current artifacts/report
+      - name: Verify each revision captures consistently
+        shell: bash
+        run: |
+          result=0
+          python3 current/scripts/visual-tests/compare.py artifacts/baseline artifacts/baseline/stability artifacts/stability-baseline --fail-on-change || result=1
+          python3 current/scripts/visual-tests/compare.py artifacts/current artifacts/current/stability artifacts/stability-current --fail-on-change || result=1
+          if [[ "$result" != 0 ]]; then
+            echo "::error::Repeated captures differ. Inspect stability-baseline and stability-current in the artifact."
+          fi
+          exit "$result"
       - name: Upload captures and report
         if: always()
         uses: actions/upload-artifact@v4

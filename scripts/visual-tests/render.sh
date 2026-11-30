@@ -22,12 +22,13 @@ cleanup() {
     exit "$result"
 }
 trap cleanup EXIT
-NN_VISUAL_REVIEW=1 NN_SNAPSHOT_DIR="$OUT_DIR" CFFIXED_USER_HOME="$SNAPSHOT_HOME" \
+NN_VISUAL_REVIEW=1 NN_SNAPSHOT_STABILITY=1 NN_SNAPSHOT_DIR="$OUT_DIR" CFFIXED_USER_HOME="$SNAPSHOT_HOME" \
     scripts/test.sh --filter SettingsSnapshotTests "$@"
 python3 - "$OUT_DIR" <<'PY'
 from pathlib import Path
 import sys
-files = list(Path(sys.argv[1]).glob('*.png'))
-if len(files) != 54:
-    raise SystemExit(f'Expected 54 Settings captures, found {len(files)}')
+for directory in [Path(sys.argv[1]), Path(sys.argv[1]) / 'stability']:
+    files = list(directory.glob('*.png'))
+    if len(files) != 54:
+        raise SystemExit(f'Expected 54 Settings captures in {directory}, found {len(files)}')
 PY
