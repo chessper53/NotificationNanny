@@ -25,7 +25,9 @@ captures of one revision fail the stability check. See [VISUAL-TESTING.md](VISUA
 for artifact review, capture limitations and local commands.
 
 SwiftPM caches include the architecture to keep Intel and ARM builds separate.
-The screenshot workflow uses one machine and toolchain for both revisions.
+Packaging uses a clean build with a fifteen minute job limit so a cache outage
+cannot block the smoke check. The screenshot workflow uses one machine and toolchain
+for both revisions.
 Website checks run when site files or their workflow change. Other checks run
 on PRs to main, and on main pushes where supported by the workflow.
 

@@ -14,6 +14,7 @@ jobs:
   bundle:
     name: Bundle smoke build
     runs-on: macos-26-intel
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -21,14 +22,6 @@ jobs:
         run: |
           XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
-
-      - name: Cache SwiftPM build
-        uses: actions/cache@v6
-        with:
-          path: .build
-          key: ${{ runner.os }}-${{ runner.arch }}-spm-release-${{ hashFiles('Package.swift', 'Sources/**/*.swift') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-spm-release-
 
       # Check assembled resources and signing as well as compilation.
       - name: Build .app bundle
