@@ -8,6 +8,7 @@ group, so a new commit cancels only superseded runs of that workflow.
 | Repository Checks | Comment conventions, version consistency, release workflow contract, test group completeness | Ubuntu |
 | Build and Packaging | Assemble, sign and verify the downloadable app bundle | macOS 26 Intel |
 | Use Case Tests | Compile app and tests, settings and backups, banners and placement, Notification Center and widgets, diagnostics and system, E2E verdict logic, informational coverage | macOS 26 Intel |
+| Performance Tests | Optimized pile ordering, leaving pile merge, panel build and layout and removal detection, timing summary and JSON artifact | macOS 26 Intel |
 | Screenshot Comparison | Capture 54 Settings configurations twice for each revision, check repeat stability, publish base versus proposed differences | macOS 26 ARM |
 | Website Checks | Compile TypeScript, verify committed JavaScript and referenced assets | Ubuntu |
 
@@ -28,6 +29,20 @@ on PRs to main, and on main pushes where supported by the workflow.
 Renaming workflow or job labels may require updating any branch protection rules
 that refer to the old check names. No branch protection settings are changed here.
 
-There is no dedicated Performance Tests suite yet. Unit test durations and coverage
-are not performance benchmarks; a future suite should measure representative
-notification processing workloads in optimized builds and retain timing artifacts.
+Performance Tests runs six fixed workloads across pile ordering, leaving pile merges,
+and Notification Center model processing. Each uses ten warmups followed by nine
+samples of fifty operations. Fixtures and correctness assertions are outside timed
+regions. Result consumption is included to keep work observable. The report publishes
+median, minimum and maximum microseconds per operation, checksum, and environment
+metadata. There are no timing thresholds yet; correctness and report generation must
+succeed. Ordinary tests skip these benchmarks unless NN_PERFORMANCE_REPORT is set.
+
+Run them locally with full Xcode:
+
+```sh
+NN_PERFORMANCE_REPORT="$PWD/build/performance.json" \
+  scripts/test.sh -c release --filter 'NotificationNannyTests\.(PerformanceTests)'
+```
+
+Timings from unlike machines or toolchains are not comparable baselines. These are
+model microbenchmarks, not measurements of desktop notification latency or AX calls.

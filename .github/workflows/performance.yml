@@ -1,0 +1,52 @@
+name: Performance Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    name: Notification processing timings
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode and record environment
+        shell: bash
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          mkdir -p artifacts
+          sw_vers > artifacts/environment.txt
+          xcodebuild -version >> artifacts/environment.txt
+          swift --version >> artifacts/environment.txt
+          uname -m >> artifacts/environment.txt
+      - name: Cache optimized build
+        uses: actions/cache@v6
+        with:
+          path: .build
+          key: ${{ runner.os }}-${{ runner.arch }}-spm-performance-${{ hashFiles('Package.swift', 'Sources/**/*.swift', 'Tests/**/*.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-spm-performance-
+      - name: Measure notification processing
+        env:
+          NN_PERFORMANCE_REPORT: ${{ github.workspace }}/artifacts/performance.json
+        run: swift test -c release --filter 'NotificationNannyTests\.(PerformanceTests)'
+      - name: Publish timing summary
+        run: cat artifacts/performance.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: notification-performance
+          path: artifacts/
+          retention-days: 14
