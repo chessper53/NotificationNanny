@@ -29,7 +29,7 @@ struct AppIconCacheTests {
 
     func cache(depth: Int = 3, retry: TimeInterval = 30, now: @escaping () -> Date = Date.init) -> AppIconCache {
         AppIconCache(roots: [.init(url: root, depth: depth)], missRetryInterval: retry,
-                     now: now, runningApps: { [] })
+                     now: now, runningApps: { [] }, iconForFile: { _ in NSImage(size: NSSize(width: 16, height: 16)) })
     }
 
     @Test func findsAppByFileName() throws {
@@ -75,6 +75,20 @@ struct AppIconCacheTests {
         #expect(c.icon(for: "Probe Late") == nil, "a fresh miss is not retried straight away")
         clock += 25
         #expect(c.icon(for: "Probe Late") != nil, "once the interval passes the index is rebuilt")
+    }
+
+    @Test func resolvedPathIsPassedToProviderOnce() throws {
+        let app = try makeApp("Probe Provider")
+        var paths: [String] = []
+        let image = NSImage(size: NSSize(width: 16, height: 16))
+        let c = AppIconCache(roots: [.init(url: root, depth: 3)], runningApps: { [] }, iconForFile: { path in
+            paths.append(path)
+            return image
+        })
+        #expect(c.icon(for: "Probe Provider") === image)
+        #expect(c.icon(for: "Probe Provider") === image)
+        #expect(c.icon(for: "Unknown") == nil)
+        #expect(paths.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() } == [app.resolvingSymlinksInPath()])
     }
 
     @Test func resolvedIconIsCached() throws {

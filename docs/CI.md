@@ -15,7 +15,10 @@ group, so a new commit cancels only superseded runs of that workflow.
 Use case tests verify behavior and model rules. The E2E verdict job tests the
 validation logic used by the local live E2E harness; it does not send desktop
 notifications on CI. Live Accessibility integration requires permission and a
-reachable Notification Center and may be skipped on hosted runners.
+reachable Notification Center. It is opt in through NN_RUN_AX_TESTS and is not
+enabled on hosted runners. Icon lookup unit tests use an injected image provider
+so fake app fixtures do not contact the desktop icon service. Use case macOS jobs
+have a fifteen minute limit to bound stalled system calls.
 
 Screenshot differences between revisions are advisory. Differences between repeat
 captures of one revision fail the stability check. See [VISUAL-TESTING.md](VISUAL-TESTING.md)

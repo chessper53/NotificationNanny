@@ -21,6 +21,7 @@ jobs:
   build:
     name: Compile test bundle
     runs-on: macos-26-intel
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -47,6 +48,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: build
     runs-on: macos-26-intel
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -83,6 +85,7 @@ jobs:
     name: Coverage (informational)
     needs: build
     runs-on: macos-26-intel
+    timeout-minutes: 15
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
