@@ -1,6 +1,6 @@
 # Settings screenshot comparisons
 
-Pull requests targeting `main` run a separate **Settings visual review** workflow.
+Pull requests targeting `main` run a separate **Screenshot Comparison** workflow.
 Download its `settings-visual-review` artifact and open `report/index.html`.
 It shows the base revision, proposed revision and amplified pixel differences.
 `results.json` contains the measurements. Differences are advisory during the pilot;
@@ -42,6 +42,7 @@ stability; do not treat these captures as full E2E coverage.
 
 ## Local use
 
+Python 3.11 or newer is required for the comparison dependencies.
 Full Xcode is required; Command Line Tools alone may lack SwiftUI macro plugins.
 Select Xcode with `xcode-select` before running. Run the snapshot suite separately
 from other tests because it uses shared demo logging state.

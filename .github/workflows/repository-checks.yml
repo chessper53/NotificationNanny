@@ -1,0 +1,41 @@
+name: Repository Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: repository-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  comments:
+    name: Comment convention
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s scripts -p 'test_comments.py' -v
+      - run: python3 scripts/check-comments.py
+
+  version-consistency:
+    name: Cask and Info.plist macOS version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/test-version-consistency.sh
+
+  release-workflow:
+    name: Release workflow ships a verified binary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/test-release-workflow.sh
+
+  test-groups:
+    name: Every test suite is in a CI group
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/test-ci-groups.sh

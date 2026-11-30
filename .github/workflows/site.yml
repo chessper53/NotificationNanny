@@ -1,4 +1,4 @@
-name: Site
+name: Website Checks
 
 # Validate the prebuilt site and committed JavaScript before deployment.
 on:
