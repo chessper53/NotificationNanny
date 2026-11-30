@@ -18,15 +18,18 @@ final class AppIconCache {
     private let missRetryInterval: TimeInterval
     private let now: () -> Date
     private let runningApps: () -> [NSRunningApplication]
+    private let iconForFile: (String) -> NSImage
 
     init(roots: [InstalledAppIndex.Root] = InstalledAppIndex.defaultRoots,
          missRetryInterval: TimeInterval = 30,
          now: @escaping () -> Date = Date.init,
-         runningApps: @escaping () -> [NSRunningApplication] = { NSWorkspace.shared.runningApplications }) {
+         runningApps: @escaping () -> [NSRunningApplication] = { NSWorkspace.shared.runningApplications },
+         iconForFile: @escaping (String) -> NSImage = { NSWorkspace.shared.icon(forFile: $0) }) {
         self.roots = roots
         self.missRetryInterval = missRetryInterval
         self.now = now
         self.runningApps = runningApps
+        self.iconForFile = iconForFile
     }
 
     /// The icon for the app Notification Center calls `appName`, or nil when no
@@ -86,7 +89,7 @@ final class AppIconCache {
             indexBuiltAt = now()
         }
         guard let url = index?.url(for: key) else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path)
+        return iconForFile(url.path)
     }
 }
 

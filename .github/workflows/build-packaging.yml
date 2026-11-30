@@ -1,0 +1,48 @@
+name: Build and Packaging
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: build-packaging-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: Bundle smoke build
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+
+      # Check assembled resources and signing as well as compilation.
+      - name: Build .app bundle
+        run: ./scripts/build-app.sh
+
+      - name: Verify bundle
+        run: |
+          test -d build/NotificationNanny.app
+          codesign --verify --verbose build/NotificationNanny.app
+
+      # Use ditto to preserve signing attributes in the downloadable app.
+      - name: Package for download
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/NotificationNanny.app \
+            build/NotificationNanny-ci.zip
+
+      - name: Upload the built app
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotificationNanny-app-${{ github.sha }}
+          path: build/NotificationNanny-ci.zip
+          retention-days: 14
+          if-no-files-found: error

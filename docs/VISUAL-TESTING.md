@@ -1,10 +1,12 @@
 # Settings screenshot comparisons
 
-Pull requests targeting `main` run a separate **Settings visual review** workflow.
+Pull requests targeting `main` run a separate **Screenshot Comparison** workflow.
 Download its `settings-visual-review` artifact and open `report/index.html`.
 It shows the base revision, proposed revision and amplified pixel differences.
 `results.json` contains the measurements. Differences are advisory during the pilot;
-render, build and comparison errors still fail the job.
+render, build and comparison errors still fail the job. Each revision is also captured
+twice. A difference between repeated captures of the same revision fails the stability
+check, independently of the advisory comparison between revisions.
 
 The workflow renders both revisions on the same `macos-26` runner using the same
 Xcode selection, display, installed icons and capture harness. This avoids keeping
@@ -27,7 +29,9 @@ Nine Settings content views, each in Light and Dark, at three configurations:
 All images use 2× resolution, demo settings and an English locale. Preferences and
 caches are isolated in a temporary home. Cleanup skips mounted filesystems, such as
 Xcode's Metal toolchain, and reports busy files without changing the test result. Diagnostics stays collapsed so its live log
-timestamps are excluded. The existing website capture mode remains unchanged.
+timestamps are excluded. Visual review disables SwiftUI animations through the hosting
+transaction, so the Banner preview is captured at its resting state rather than at
+an arbitrary point in a spring animation. The existing website capture mode remains unchanged.
 
 These are content-pane snapshots. They do not cover the sidebar, window chrome,
 content below the initial scroll position, translations, animations in motion, or
@@ -38,6 +42,7 @@ stability; do not treat these captures as full E2E coverage.
 
 ## Local use
 
+Python 3.11 or newer is required for the comparison dependencies.
 Full Xcode is required; Command Line Tools alone may lack SwiftUI macro plugins.
 Select Xcode with `xcode-select` before running. Run the snapshot suite separately
 from other tests because it uses shared demo logging state.
@@ -52,6 +57,13 @@ build/visual-venv/bin/python scripts/visual-tests/compare.py \
   build/visual-before build/visual-after build/visual-report
 open build/visual-report/index.html
 ```
+
+Each output directory contains 54 primary captures and 54 independent repeat captures
+in `stability/`. The CI artifact also includes `stability-baseline/index.html` and
+`stability-current/index.html`, which compare each revision with itself. Inspect these
+first when a capture is inconsistent; do not approve a noisy cross revision report
+or increase the pixel tolerance to hide it. Capture progress is logged by image name
+so a timeout identifies the affected view.
 
 Use fresh capture directories. The renderer rejects non-empty PNG directories to
 prevent stale captures being counted as successful output. The comparator replaces
