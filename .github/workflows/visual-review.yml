@@ -35,7 +35,7 @@ jobs:
           sw_vers > artifacts/environment.txt
           xcodebuild -version >> artifacts/environment.txt
           swift --version >> artifacts/environment.txt
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install comparison dependency
