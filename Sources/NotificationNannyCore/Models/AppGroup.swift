@@ -9,6 +9,8 @@ package enum BannerMode: String, Codable {
     case custom
 }
 
+package enum BannerRedaction: String, Codable { case blur, clear }
+
 /// An optional RGB color stored as one value.
 package struct BannerTint: Codable, Equatable {
     package var r: Double
@@ -39,6 +41,7 @@ struct AppGroup: Identifiable, Codable, Equatable {
     var bannerTint: BannerTint?
     /// nil means inherit the global banner animation from AppSettings.
     var bannerAnimation: BannerAnimation?
+    var bannerRedaction: BannerRedaction?
 
     var hasBannerColor: Bool { bannerTint != nil }
 
@@ -46,7 +49,8 @@ struct AppGroup: Identifiable, Codable, Equatable {
          placement: ScreenPlacement = .default, targetDisplayID: CGDirectDisplayID = 0,
          targetDisplayUUID: String? = nil,
          bannerScale: Double? = nil, bannerMode: BannerMode? = nil,
-         bannerTint: BannerTint? = nil, bannerAnimation: BannerAnimation? = nil) {
+         bannerTint: BannerTint? = nil, bannerAnimation: BannerAnimation? = nil,
+         bannerRedaction: BannerRedaction? = nil) {
         self.id = id
         self.name = name
         self.appNames = appNames
@@ -57,11 +61,12 @@ struct AppGroup: Identifiable, Codable, Equatable {
         self.bannerMode = bannerMode
         self.bannerTint = bannerTint
         self.bannerAnimation = bannerAnimation
+        self.bannerRedaction = bannerRedaction
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, appNames, placement, targetDisplayID, targetDisplayUUID
-        case bannerScale, bannerMode, bannerTint, bannerAnimation
+        case bannerScale, bannerMode, bannerTint, bannerAnimation, bannerRedaction
         // Decode only: migrate legacy RGB keys.
         case bannerColorR, bannerColorG, bannerColorB
     }
@@ -77,6 +82,7 @@ struct AppGroup: Identifiable, Codable, Equatable {
         bannerScale     = try c.decodeIfPresent(Double.self, forKey: .bannerScale)
         bannerMode      = try c.decodeIfPresent(BannerMode.self, forKey: .bannerMode)
         bannerAnimation = try c.decodeIfPresent(BannerAnimation.self, forKey: .bannerAnimation)
+        bannerRedaction = try c.decodeIfPresent(BannerRedaction.self, forKey: .bannerRedaction)
         if let tint = try c.decodeIfPresent(BannerTint.self, forKey: .bannerTint) {
             bannerTint = tint
         } else if let r = try c.decodeIfPresent(Double.self, forKey: .bannerColorR),
@@ -100,5 +106,6 @@ struct AppGroup: Identifiable, Codable, Equatable {
         try c.encodeIfPresent(bannerMode,  forKey: .bannerMode)
         try c.encodeIfPresent(bannerTint,  forKey: .bannerTint)
         try c.encodeIfPresent(bannerAnimation, forKey: .bannerAnimation)
+        try c.encodeIfPresent(bannerRedaction, forKey: .bannerRedaction)
     }
 }

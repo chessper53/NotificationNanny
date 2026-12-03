@@ -48,6 +48,8 @@ final class NCPanelTakeover: ObservableObject {
 
     /// The options as set now; read when the panel opens and when settings change.
     var readOptions: () -> NCPanelOptions = { NCPanelOptions() }
+    /// Optional automatic history cleanup; defaults off and retains the 25 newest notifications.
+    var pruneOldNotifications: () -> Bool = { false }
     /// Overrides the clicked clock's screen when panel placement follows banners.
     var preferredScreen: () -> NSScreen? = { nil }
 
@@ -659,12 +661,25 @@ final class NCPanelTakeover: ObservableObject {
             return
         }
         mapElements(entries: entries, elements: pairs.map(\.1))
+        pruneHistoryIfNeeded(next)
         if next != snapshot {
             if Self.timing {
                 let rows = next.sections.flatMap(\.groups).flatMap(\.rows).map { "\($0.title):\($0.isStack ? "stack" : "row"):\(Int($0.height))" }
                 FileHandle.standardError.write(Data("[snapshot] \(rows) uptime \(ProcessInfo.processInfo.systemUptime)\n".utf8))
             }
             snapshot = next
+        }
+    }
+
+    private func pruneHistoryIfNeeded(_ value: NCPanelSnapshot) {
+        guard pruneOldNotifications() else { return }
+        let rowsByApp = Dictionary(grouping: value.sections.flatMap { $0.groups }.flatMap(\.rows),
+                                   by: \.appName)
+        for rows in rowsByApp.values where rows.count > 25 {
+            for row in rows.dropFirst(25) {
+                guard let element = rowElements[row.id] else { continue }
+                _ = element.performCustomAction(namedAnyOf: NCActionNames.close.union(NCActionNames.clearAll))
+            }
         }
     }
 
