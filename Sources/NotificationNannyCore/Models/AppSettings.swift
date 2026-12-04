@@ -474,7 +474,7 @@ package final class AppSettings: ObservableObject {
         self.pauseDuringFocus      = (defaults.object(forKey: Key.pauseDuringFocus) as? Bool) ?? false
         self.holdWhileAsleep       = (defaults.object(forKey: Key.holdWhileAsleep) as? Bool) ?? false
         self.redactBannerContent  = (defaults.object(forKey: Key.redactBannerContent) as? Bool) ?? false
-        self.pruneOldNotifications = (defaults.object(forKey: Key.pruneOldNotifications) as? Bool) ?? true
+        self.pruneOldNotifications = (defaults.object(forKey: Key.pruneOldNotifications) as? Bool) ?? false
         self.newestBannerAtBottom = (defaults.object(forKey: Key.newestBannerAtBottom) as? Bool) ?? false
         self.autoDismissSeconds    = defaults.double(forKey: Key.autoDismiss)
         let storedScale = defaults.double(forKey: Key.bannerScale)

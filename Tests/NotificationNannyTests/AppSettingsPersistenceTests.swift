@@ -41,6 +41,14 @@ struct AppSettingsPersistenceTests {
         #expect(store.make().newestBannerAtBottom == true)
     }
 
+    /// Cleanup closes real notifications, so it stays off until it is turned on.
+    @Test func pruneOldNotifications_defaultsOff_andPersists() {
+        let store = Store(); defer { store.cleanup() }
+        #expect(store.make().pruneOldNotifications == false)
+        store.make().pruneOldNotifications = true
+        #expect(store.make().pruneOldNotifications == true)
+    }
+
     @Test func ncPanelXOffset_missingKey_keepsSavedPlace() {
         let store = Store(); defer { store.cleanup() }
         let defaults = UserDefaults(suiteName: store.suiteName)!
