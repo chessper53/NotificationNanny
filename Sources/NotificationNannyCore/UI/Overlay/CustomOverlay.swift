@@ -441,6 +441,15 @@ struct BannerCard: View {
     /// The card's coordinate space, which the pill's frame is reported in.
     static let space = "bannerCard"
 
+    /// The height a banner card needs for `content` at `width`, at scale 1. Anything taller is
+    /// empty tint, since the card draws nothing beyond its text and actions.
+    @MainActor static func fittingHeight(of content: BannerContent, width: CGFloat) -> CGFloat {
+        let card = BannerCard(content: content, scale: 1, tint: .clear, textColor: nil)
+            .frame(width: width)
+            .fixedSize(horizontal: false, vertical: true)
+        return NSHostingView(rootView: card).fittingSize.height
+    }
+
     /// Native hover positions: chevron at top right, Options 10 points from the bottom and right.
     enum Hovered {
         static let chevron = CGRect(x: 319, y: 7, width: 17, height: 19)
@@ -983,6 +992,9 @@ final class CustomBannerManager {
     }
 
     func isActive(key: CFHashCode) -> Bool { active[key] != nil }
+
+    /// What the overlay is showing now; nil when it is not active.
+    func content(key: CFHashCode) -> BannerContent? { active[key]?.hosting.rootView.content }
 
     func update(key: CFHashCode, content: BannerContent) {
         guard let entry = active[key], entry.hosting.rootView.content != content else { return }
