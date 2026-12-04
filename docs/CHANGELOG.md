@@ -5,6 +5,15 @@ All notable changes to NotificationNanny are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.0.6] — 2026-12-04
+
+### Added
+- **Blur Text for each exception group.** A group can follow All apps, always blur its banners' text, or never blur it, so one app can stay private while the others show what they say.
+- **Optional cleanup in the custom Notification Center.** With "Automatically remove notifications older than the 25 newest" on, each app keeps its 25 newest notifications and older ones are closed. It is off unless you turn it on, and closed notifications are gone from the system's Notification Center as well.
+
+### Fixed
+- **Some custom banners grew far too tall.** Notification Center can report a banner several times taller than what it shows, up to the full height of the screen, and the custom banner drew all of it as empty colour. When the reported height is clearly too large, a custom banner now takes the height its text and buttons need, and otherwise keeps the system's height as before.
+
 ## [8.0.5] — 2026-11-15
 
 ### Added
