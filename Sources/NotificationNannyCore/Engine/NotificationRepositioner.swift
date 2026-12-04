@@ -43,6 +43,7 @@ package final class NotificationRepositioner: ObservableObject {
     /// Custom Notification Center; see NCPanelTakeover.
     private lazy var panelTakeover: NCPanelTakeover = {
         let takeover = NCPanelTakeover(logger: logger)
+        takeover.pruneOldNotifications = { [weak self] in self?.settings?.pruneOldNotifications ?? false }
         // A display chosen in Settings; otherwise the one whose clock was clicked.
         takeover.preferredScreen = { [weak self] in
             guard let id = self?.settings?.customNotificationCenterDisplayID, id != 0 else { return nil }
@@ -273,6 +274,7 @@ package final class NotificationRepositioner: ObservableObject {
         bannerFirstSeen.removeAll()
         bannerAppNames.removeAll()
         bannerWidthsRead.removeAll()
+        bannerContentHeights.removeAll()
         stackPresses.removeAll()
         nativePiles.removeAll()
         followTimer?.cancel()
@@ -655,6 +657,7 @@ package final class NotificationRepositioner: ObservableObject {
                 bannerFirstSeen = bannerFirstSeen.filter { present.contains($0.key) }
                 bannerAppNames = bannerAppNames.filter { present.contains($0.key) }
                 bannerWidthsRead.formIntersection(present)
+                bannerContentHeights = bannerContentHeights.filter { present.contains($0.key) }
             }
             stackPresses = stackPresses.filter { present.contains($0.key) }
             unreadableBannerSweeps = unreadableBannerSweeps.filter { present.contains($0.key) }
@@ -784,6 +787,8 @@ package final class NotificationRepositioner: ObservableObject {
 
     private static let bannerSize = CGSize(width: 372, height: 100)
     private static let maxBannerWidth: CGFloat = 480
+    /// Taller AX banner readings are the host window, not a banner.
+    private static let maxBannerHeight: CGFloat = 600
     private static let bannerInsetFromTopRight = CGPoint(x: 14, y: 14)
     private static let stackGap: CGFloat = 8
     private static let parkPoint = CGPoint(x: -9999, y: 0)
@@ -1159,6 +1164,7 @@ package final class NotificationRepositioner: ObservableObject {
             }
             var bSz = bannerEl.size() ?? Self.bannerSize
             if bSz.width > Self.maxBannerWidth { bSz.width = Self.bannerSize.width }
+            if bSz.height > Self.maxBannerHeight { bSz.height = Self.bannerSize.height }
             let offsetX = size.width - bSz.width - Self.bannerInsetFromTopRight.x
             var offsetY = Self.bannerInsetFromTopRight.y
             // The pile's top, which is not always its first banner; see pileTop.
@@ -1175,7 +1181,8 @@ package final class NotificationRepositioner: ObservableObject {
             if !isPanel(), let top = pileTopY {
                 let banners = banners(in: window)
                 let lowestBottom = banners.compactMap { ref -> CGFloat? in
-                    guard let p = ref.element.point(), let s = ref.element.size() else { return nil }
+                    guard let p = ref.element.point(), let s = ref.element.size(),
+                          s.height <= Self.maxBannerHeight else { return nil }
                     return p.y + s.height
                 }.max() ?? top + bSz.height
                 stackHeight = max(bSz.height, lowestBottom - top)
@@ -1475,7 +1482,8 @@ package final class NotificationRepositioner: ObservableObject {
                     scale: scale,
                     backgroundColor: bannerBackground,
                     textColor: settings.effectiveBannerTextColor,
-                    redactContent: settings.redactBannerContent,
+                    redactContent: testGroupID.map { settings.effectiveBannerRedaction(forGroupID: $0) }
+                        ?? settings.effectiveBannerRedaction(for: appName(for: window)),
                     autoDismissSeconds: settings.autoDismissSeconds,
                     animation: animation,
                     onOpen: { [weak self] in self?.handleBannerTap(appName: capturedName, bannerElement: capturedEl) },
@@ -1717,6 +1725,8 @@ package final class NotificationRepositioner: ObservableObject {
 
     /// Use the last settled native width; entrance and exit animations report transient widths.
     private var settledBannerWidth = NotificationRepositioner.bannerSize.width
+    /// The height each banner's overlay content needs, for the content and width it was measured at.
+    private var bannerContentHeights: [String: (content: BannerContent, width: CGFloat, height: CGFloat)] = [:]
     /// Read each banner width once after settling and before it can leave.
     private var bannerWidthsRead: Set<String> = []
     private static let bannerSettleTime: Double = 0.5
@@ -1731,6 +1741,27 @@ package final class NotificationRepositioner: ObservableObject {
             }
         }
         return settledBannerWidth
+    }
+
+    /// How far the native banner may exceed the overlay's content: native and SwiftUI text metrics
+    /// differ by a few points.
+    static let overlayHeightSlack: CGFloat = 24
+
+    /// Follow the native banner's height unless it is taller than anything the overlay can draw.
+    /// Edge banners can report AX heights several times their content, up to the full screen, which
+    /// would render as mostly empty tint.
+    static func overlayHeight(reading: CGFloat, contentHeight: CGFloat?) -> CGFloat {
+        guard let contentHeight, contentHeight > 0 else {
+            return reading > 0 && reading <= maxBannerHeight ? reading : bannerSize.height
+        }
+        return reading > 0 && reading <= contentHeight + overlayHeightSlack ? reading : contentHeight
+    }
+
+    private func overlayContentHeight(for id: String, content: BannerContent, width: CGFloat) -> CGFloat {
+        if let known = bannerContentHeights[id], known.content == content, known.width == width { return known.height }
+        let height = BannerCard.fittingHeight(of: content, width: width)
+        bannerContentHeights[id] = (content, width, height)
+        return height
     }
 
     /// Cache app names by banner after reading its labelled title to avoid repeated AX traversals.
@@ -1785,6 +1816,8 @@ package final class NotificationRepositioner: ObservableObject {
             let name: String?
             let testGroup: UUID??
             let size: CGSize
+            /// Read for arrivals and banners in use; others keep what their overlay shows.
+            let content: BannerContent?
         }
         let now = ProcessInfo.processInfo.systemUptime
         let items: [Item] = banners(in: window).compactMap { ref in
@@ -1792,10 +1825,16 @@ package final class NotificationRepositioner: ObservableObject {
             let el = ref.element
             let description = el.stringAttribute("AXAttributedDescription") ?? ""
             let isTest = testGroupID != nil && pendingTestTitle.map { description.contains($0) } == true
+            let name = appName(ofBanner: id, el)
+            let shown = customBannerManager.content(key: overlayKey(id))
+            let content = shown == nil || interactingBanners.contains(id)
+                ? extractBannerContent(from: el, knownAppName: name) : nil
             var size = el.size() ?? Self.bannerSize
             size.width = overlayWidth(for: id, reading: size.width, now: now)
-            return Item(id: id, element: el, name: appName(ofBanner: id, el),
-                        testGroup: isTest ? testGroupID : nil, size: size)
+            let measured = (content ?? shown).map { overlayContentHeight(for: id, content: $0, width: size.width) }
+            size.height = Self.overlayHeight(reading: size.height, contentHeight: measured)
+            return Item(id: id, element: el, name: name,
+                        testGroup: isTest ? testGroupID : nil, size: size, content: content)
         }
         func scale(_ item: Item) -> CGFloat {
             CGFloat(item.testGroup.map { settings.effectiveBannerScale(forGroupID: $0) }
@@ -1893,8 +1932,7 @@ package final class NotificationRepositioner: ObservableObject {
                     customBannerManager.move(key: key, axTopLeft: topLeft,
                                              width: size.width, height: size.height, scale: scale(item),
                                              glide: !placingFromSettings)
-                    if interactingBanners.contains(id),
-                       let content = extractBannerContent(from: item.element, knownAppName: item.name) {
+                    if interactingBanners.contains(id), let content = item.content {
                         customBannerManager.update(key: key, content: content)
                     }
                 } else {
@@ -1922,7 +1960,8 @@ package final class NotificationRepositioner: ObservableObject {
             }
         }
         for arrival in ready {
-            showPileOverlay(arrival.id, element: arrival.item.element, appName: arrival.item.name,
+            showPileOverlay(arrival.id, element: arrival.item.element, content: arrival.item.content,
+                            appName: arrival.item.name,
                             testGroup: arrival.item.testGroup, at: arrival.topLeft, size: arrival.size,
                             scale: scale(arrival.item), settings: settings)
         }
@@ -1931,10 +1970,11 @@ package final class NotificationRepositioner: ObservableObject {
     /// CustomBannerManager fades a panel out over 0.2 s after its outro.
     private static let overlayFadeOut: Double = 0.2
 
-    private func showPileOverlay(_ id: String, element: AXUIElement, appName: String?, testGroup: UUID??,
+    private func showPileOverlay(_ id: String, element: AXUIElement, content read: BannerContent?,
+                                 appName: String?, testGroup: UUID??,
                                  at topLeft: CGPoint, size: CGSize, scale: CGFloat,
                                  settings: any NotificationSettingsProviding) {
-        var content = extractBannerContent(from: element, knownAppName: appName)
+        var content = read
         if content == nil {
             // Retry unreadable content before falling back to a partial overlay.
             let tries = (unreadableBannerSweeps[id] ?? 0) + 1
@@ -1965,7 +2005,8 @@ package final class NotificationRepositioner: ObservableObject {
             scale: Double(scale),
             backgroundColor: color,
             textColor: settings.effectiveBannerTextColor,
-            redactContent: settings.redactBannerContent,
+            redactContent: testGroup.map { settings.effectiveBannerRedaction(forGroupID: $0) }
+                ?? settings.effectiveBannerRedaction(for: appName),
             autoDismissSeconds: settings.autoDismissSeconds,
             animation: animation,
             onOpen: { [weak self] in self?.handleBannerTap(appName: tapName, bannerElement: element) },

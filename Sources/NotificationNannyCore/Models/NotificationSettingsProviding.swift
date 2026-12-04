@@ -27,6 +27,9 @@ package protocol NotificationSettingsProviding: AnyObject {
     var pauseDuringFocus: Bool { get }
     var holdWhileAsleep: Bool { get }
     var redactBannerContent: Bool { get }
+    var pruneOldNotifications: Bool { get }
+    func effectiveBannerRedaction(for appName: String?) -> Bool
+    func effectiveBannerRedaction(forGroupID groupID: UUID?) -> Bool
     var newestBannerAtBottom: Bool { get }
     var targetDisplayID: CGDirectDisplayID { get }
     func resolvedTargetScreen() -> NSScreen?

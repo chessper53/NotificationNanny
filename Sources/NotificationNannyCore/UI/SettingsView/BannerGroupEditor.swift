@@ -38,6 +38,7 @@ struct BannerGroupEditor: View {
                 scaleCard(group)
                 backgroundCard(group)
                 animationCard(group)
+                redactionCard(group)
 
                 Button { repositioner.sendTestNotification(groupID: group.id) } label: {
                     Label {
@@ -116,6 +117,23 @@ struct BannerGroupEditor: View {
             AnimationChipGrid(selected: group.bannerAnimation) { anim in
                 update { $0.bannerAnimation = anim }
                 previewReplay &+= 1
+            }
+        }
+    }
+
+    private func redactionCard(_ group: AppGroup) -> some View {
+        SettingsCard {
+            SettingsCardHeader("Blur Text")
+            HStack {
+                FollowChip(titleKey: "Same as All apps", selected: group.bannerRedaction == nil) {
+                    update { $0.bannerRedaction = nil }
+                }
+                FollowChip(titleKey: "Always blur", selected: group.bannerRedaction == .blur) {
+                    update { $0.bannerRedaction = .blur }
+                }
+                FollowChip(titleKey: "Never blur", selected: group.bannerRedaction == .clear) {
+                    update { $0.bannerRedaction = .clear }
+                }
             }
         }
     }
