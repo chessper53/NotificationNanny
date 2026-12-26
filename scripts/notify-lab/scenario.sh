@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 DOMAIN=com.notificationnanny.app
 LAB=build/notify-lab
 APP=build/NotificationNanny.app
-POSITION=bottomRight X=0 Y=0 AUTO=0 CUSTOM=0 SCALE=1 WATCH_SECS=10 KEEP=0 OSLOG=0 NEWEST_BOTTOM=0 DISPLAY_N=0 NC_FOLLOW=0 FOCUS=0
+POSITION=bottomRight X=0 Y=0 AUTO=0 CUSTOM=0 SCALE=1 WATCH_SECS=10 KEEP=0 OSLOG=0 NEWEST_BOTTOM=0 DISPLAY_N=0 NC_FOLLOW=0
 POSTS=()
 LAB_GROUPS=()
 while [[ $# -gt 0 ]]; do
@@ -25,7 +25,6 @@ while [[ $# -gt 0 ]]; do
         --newest-at-bottom) NEWEST_BOTTOM=1; shift ;;
         --display) DISPLAY_N=$2; shift 2 ;;
         --nc-follow) NC_FOLLOW=1; shift ;;
-        --focus) FOCUS=1; shift ;;
         --group) LAB_GROUPS+=("$2"); shift 2 ;;
         *) POSTS+=("$1"); shift ;;
     esac
@@ -33,17 +32,10 @@ done
 # No posts is fine: an idle run measures the baseline.
 
 BACKUP=$LAB/defaults-backup.plist
-FOCUS_FILE=$LAB/focus-assertions.json
-# The layout FocusModeMonitor reads: any record at all means a Focus is on.
-set_focus() {
-    if [[ $1 == on ]]; then records='[{"lab": true}]'; else records='[]'; fi
-    printf '{"data":[{"storeAssertionRecords":%s}]}\n' "$records" > "$FOCUS_FILE.tmp"
-    mv "$FOCUS_FILE.tmp" "$FOCUS_FILE"
-}
 # Restore keys individually because defaults import bypasses the preferences cache.
 # Include lastBinaryMtime, which the app writes on launch.
 KEYS=(placementsByDisplayID targetDisplayID targetDisplayUUID autoDismissSeconds redactBannerContent bannerScale
-      hasBannerColor bannerAnimation followActiveScreen holdWhileAsleep pauseWhileStreaming pauseDuringFocus
+      hasBannerColor bannerAnimation followActiveScreen holdWhileAsleep pauseWhileStreaming
       lastBinaryMtime newestBannerAtBottom appGroups avoidNCPanel)
 NN_MATCH="\.app/Contents/MacOS/NotificationNanny"
 NN_PID=""
@@ -125,7 +117,7 @@ defaults write "$DOMAIN" newestBannerAtBottom -bool $([[ $NEWEST_BOTTOM == 1 ]] 
 defaults write "$DOMAIN" bannerScale -float "$SCALE"
 defaults write "$DOMAIN" hasBannerColor -bool NO
 defaults write "$DOMAIN" bannerAnimation -string Default
-for key in followActiveScreen holdWhileAsleep pauseWhileStreaming pauseDuringFocus; do
+for key in followActiveScreen holdWhileAsleep pauseWhileStreaming; do
     defaults write "$DOMAIN" "$key" -bool NO
 done
 defaults write "$DOMAIN" avoidNCPanel -bool $([[ $NC_FOLLOW == 1 ]] && echo NO || echo YES)
@@ -139,15 +131,9 @@ for spec in ${LAB_GROUPS[@]+"${LAB_GROUPS[@]}"}; do
 done
 GROUPS_JSON+="]"
 defaults write "$DOMAIN" appGroups -data "$(printf '%s' "$GROUPS_JSON" | xxd -p | tr -d '\n')"
-FOCUS_ENV=()
-if [[ $FOCUS == 1 ]]; then
-    defaults write "$DOMAIN" pauseDuringFocus -bool YES
-    set_focus on
-    FOCUS_ENV=(NN_FOCUS_ASSERTIONS="$FOCUS_FILE")
-fi
 
-echo "==> $POSITION offset ($X,$Y), auto-dismiss ${AUTO}s, $([[ $CUSTOM == 1 ]] && echo "custom, scale ${SCALE}" || echo native)$([[ $NEWEST_BOTTOM == 1 ]] && echo ", newest at the bottom")$([[ $FOCUS == 1 ]] && echo ", fake Focus on")"
-env ${FOCUS_ENV[@]+"${FOCUS_ENV[@]}"} NN_LAB=1 NN_LOG_DIR="$PWD/$LAB/logs" NN_LOG_STDERR=1 NN_TIMING=1 "$APP/Contents/MacOS/NotificationNanny" > "$LAB/last-app.log" 2>&1 &
+echo "==> $POSITION offset ($X,$Y), auto-dismiss ${AUTO}s, $([[ $CUSTOM == 1 ]] && echo "custom, scale ${SCALE}" || echo native)$([[ $NEWEST_BOTTOM == 1 ]] && echo ", newest at the bottom")"
+env NN_LAB=1 NN_LOG_DIR="$PWD/$LAB/logs" NN_LOG_STDERR=1 NN_TIMING=1 "$APP/Contents/MacOS/NotificationNanny" > "$LAB/last-app.log" 2>&1 &
 NN_PID=$!
 sleep 3
 
@@ -176,7 +162,6 @@ for spec in ${POSTS[@]+"${POSTS[@]}"}; do
         expand) "$LAB/watch" --expand "$title" ;;
         wake)   "$LAB/watch" --wake; echo "$(date +%T) wake" >> "$LAB/last-steps.txt" ;;
         shot)   screencapture -x "$LAB/$title.png"; echo "$(date +%T) screenshot $title" >> "$LAB/last-steps.txt" ;;
-        focus)  set_focus "$title"; echo "$(date +%T) fake Focus $title" >> "$LAB/last-steps.txt" ;;
         Script) osascript -e "display notification \"Body from Script\" with title \"${title:-Script title}\"" & ;;
         *)      "$LAB/Lab $app.app/Contents/MacOS/notifier" "${title:-$app title}" "Body from $app" & ;;
     esac

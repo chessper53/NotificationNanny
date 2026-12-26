@@ -76,7 +76,7 @@ package final class NotificationRepositioner: ObservableObject {
         takeover.tint = { [weak self] app in
             guard let s = self?.settings else { return .clear }
             guard s.customNotificationCenterOwnBackground else { return s.effectiveBannerColor(for: app) }
-            return s.customNotificationCenterTint.map { $0.color.opacity(0.55) } ?? .clear
+            return s.customNotificationCenterTint?.background ?? .clear
         }
         return takeover
     }()
@@ -194,41 +194,23 @@ package final class NotificationRepositioner: ObservableObject {
     /// Environment pause state, checked for placement and by the watchdog.
     private func isPausedByEnvironment() -> Bool {
         guard let settings else { return false }
-        if settings.pauseDuringFocus, FocusModeMonitor.shared.isActive { return true }
         if settings.pauseWhileStreaming, isCapturingThrottled() { return true }
         return false
     }
 
     private var wasPausedByEnvironment = false
 
-    /// Resweep when Focus or screen sharing ends because neither raises an AX event.
+    /// Resweep when screen sharing ends because it raises no AX event.
     private func checkPauseLifted() {
-        logFocusStoreAccess()
         let paused = isPausedByEnvironment()
         defer { wasPausedByEnvironment = paused }
         guard paused != wasPausedByEnvironment else { return }
         guard !paused else {
-            logger.log("Focus or screen sharing started — leaving banners to macOS", tag: "System")
+            logger.log("Screen sharing started — leaving banners to macOS", tag: "System")
             return
         }
-        logger.log("Focus or screen sharing ended — taking over banners already up", tag: "System")
+        logger.log("Screen sharing ended — taking over banners already up", tag: "System")
         burstReposition()
-    }
-
-    private var loggedFocusStoreReadable: Bool?
-
-    /// Report Focus store access so bug reports explain whether pausing can work.
-    private func logFocusStoreAccess() {
-        guard let readable = FocusModeMonitor.shared.storeReadable,
-              readable != loggedFocusStoreReadable else { return }
-        loggedFocusStoreReadable = readable
-        if readable {
-            logger.log("Focus store readable — Focus detection works", tag: "System")
-        } else {
-            // Only a warning for someone relying on it; diagnostics flag any warning.
-            let level: LogEntry.Level = settings?.pauseDuringFocus == true ? .warn : .info
-            logger.log("Focus store not readable — Focus always reads as off, so Pause during Focus never applies", level: level, tag: "System")
-        }
     }
 
     /// Stop AX work when permission is revoked and resume when granted again.
@@ -1569,7 +1551,15 @@ package final class NotificationRepositioner: ObservableObject {
         }
         content.actions = NotificationActions.appActions(of: element)
         if !content.actions.isEmpty {
+            // A held banner is expanded only to stop it expiring; see holdBanner.
             content.expanded = NotificationActions.isExpanded(element)
+                && !heldBanners.contains(element.identifier ?? "")
+            if content.expanded, let layout = NotificationActions.expandedButtons(of: element, actions: content.actions) {
+                content.shownActions = layout.shown
+                content.moreActionsTitle = layout.more
+                content.dayView = CalendarDayView.read(NotificationActions.dayViewElements(of: element),
+                                                       bannerMinX: element.point()?.x ?? 0, firstButtonTop: layout.top)
+            }
             if let field = NotificationActions.replyField(in: element) {
                 content.reply = field.stringAttribute(kAXValueAttribute as String) ?? ""
                 content.replyPlaceholder = field.stringAttribute(kAXPlaceholderValueAttribute as String) ?? ""
@@ -2015,6 +2005,7 @@ package final class NotificationRepositioner: ObservableObject {
             onAction: { [weak self] name in self?.performBannerAction(name, id: id) },
             onDetails: { [weak self] in self?.toggleBannerDetails(id: id) },
             menuSource: bannerMenu(id: id),
+            onHover: { [weak self] hovering in self?.holdBanner(id: id, hovering) },
             key: overlayKey(id)
         )
     }
@@ -2063,6 +2054,10 @@ package final class NotificationRepositioner: ObservableObject {
     private let bannerActions = NotificationActions()
     /// Interacting overlays refresh each sweep and suspend automatic dismissal.
     private var interactingBanners: Set<String> = []
+    /// Banners expanded only to stop them expiring, and released ones still to collapse; see
+    /// holdBanner.
+    private var heldBanners: Set<String> = []
+    private var releasedBanners: Set<String> = []
     /// Mirrors an open reply; typing goes to the real banner's field.
     private var bannerReplyTimer: Timer?
 
@@ -2081,19 +2076,126 @@ package final class NotificationRepositioner: ObservableObject {
         guard let el = bannerElement(id: id) else { return }
         interactingBanners.insert(id)
         customBannerManager.holdOpen(key: overlayKey(id))
+        // Expanding or collapsing it themselves: no late collapse of ours should undo that.
+        releasedBanners.remove(id)
+        if heldBanners.remove(id) != nil {
+            // Expanded, or still expanding, to hold it: show the details it has. Asking again
+            // while it expands leaves Notification Center ignoring Hide Details. Once expanded the
+            // real one doesn't change size, so nothing else starts the sweep that resizes ours.
+            refreshBannerContent(id: id)
+            repositionVisibleWindows()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.refreshBannerContent(id: id)
+                self?.repositionVisibleWindows()
+            }
+            return
+        }
+        let collapsing = NotificationActions.isExpanded(el)
         bannerActions.toggleDetails(of: el)
+        if collapsing { confirmCollapsed(id: id, tries: 3) }
         // The real banner grows or shrinks, and the sweep that follows resizes ours.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.refreshBannerContent(id: id) }
     }
 
+    /// macOS expires a banner after a few seconds unless the pointer is on it, and ours hides
+    /// it off screen, so it would expire under the pointer, even while its menu is open. An expanded
+    /// banner doesn't expire: expand the real one while the pointer is on ours, and collapse it
+    /// once the pointer and any menu have left, which restarts macOS's countdown as on a real one.
+    private func holdBanner(id: String, _ hovering: Bool) {
+        guard hovering else {
+            releaseBannerIfLeft(id: id)
+            return
+        }
+        // Hover also flickers on as ours resizes under a pointer that has already left.
+        guard isPointerOnBanner(id: id), !heldBanners.contains(id), let el = bannerElement(id: id),
+              !NotificationActions.isExpanded(el) else { return }
+        // Hold first so the sweep that sees it expand keeps ours collapsed.
+        heldBanners.insert(id)
+        guard el.performCustomAction(namedAnyOf: NCActionNames.showDetails) else {
+            heldBanners.remove(id)
+            return
+        }
+        watchHeldBanner(id: id)
+    }
+
+    /// Hover reports can miss the pointer leaving, as when ours shrinks under it, and a banner
+    /// held by mistake would never expire and keep the next ones from showing; so check where
+    /// the pointer is instead.
+    private func watchHeldBanner(id: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, self.heldBanners.contains(id) else { return }
+            if !self.releaseBannerIfLeft(id: id) { self.watchHeldBanner(id: id) }
+        }
+    }
+
+    /// Collapses a held banner once neither the pointer nor a menu of ours is on it; true when
+    /// it's no longer held.
+    @discardableResult
+    private func releaseBannerIfLeft(id: String) -> Bool {
+        guard heldBanners.contains(id) else { return true }
+        guard !MenuAnchor.isOpen, !isPointerOnBanner(id: id) else { return false }
+        heldBanners.remove(id)
+        collapseReleased(id: id, tries: 4)
+        return true
+    }
+
+    /// The real banner can still be expanding when it's released, before it offers Hide Details;
+    /// look again shortly so it doesn't stay expanded and stop expiring.
+    private func collapseReleased(id: String, tries: Int) {
+        releasedBanners.insert(id)
+        guard let el = bannerElement(id: id) else {
+            releasedBanners.remove(id)
+            return
+        }
+        if NotificationActions.isExpanded(el) {
+            releasedBanners.remove(id)
+            el.performCustomAction(namedAnyOf: NCActionNames.hideDetails)
+            return
+        }
+        guard tries > 0 else {
+            releasedBanners.remove(id)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self, self.releasedBanners.contains(id), !self.heldBanners.contains(id) else { return }
+            self.collapseReleased(id: id, tries: tries - 1)
+        }
+    }
+
+    /// Notification Center sometimes ignores Hide Details on a banner it has just expanded; ask
+    /// again until it shrinks, then hold it again if it shrank under the pointer.
+    private func confirmCollapsed(id: String, tries: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self, !self.heldBanners.contains(id), let el = self.bannerElement(id: id) else { return }
+            guard NotificationActions.isExpanded(el) else {
+                if self.isPointerOnBanner(id: id) { self.holdBanner(id: id, true) }
+                return
+            }
+            guard tries > 0 else { return }
+            el.performCustomAction(namedAnyOf: NCActionNames.hideDetails)
+            self.confirmCollapsed(id: id, tries: tries - 1)
+        }
+    }
+
+    private func isPointerOnBanner(id: String) -> Bool {
+        customBannerManager.frame(key: overlayKey(id))?.contains(NSEvent.mouseLocation) == true
+    }
+
     private func performBannerAction(_ name: String, id: String) {
-        guard let el = bannerElement(id: id) else { return }
+        guard let el = bannerElement(id: id) else {
+            logger.log("Banner action \(name): its notification is gone", level: .warn, tag: "Custom")
+            return
+        }
         interactingBanners.insert(id)
         customBannerManager.holdOpen(key: overlayKey(id))
         logger.log("Banner action \(name)", tag: "Custom")
-        bannerActions.perform(name, id: id, on: el) { [weak self] opensReply in
+        let performed = bannerActions.perform(name, id: id, on: el) { [weak self] opensReply in
             self?.refreshBannerContent(id: id)
             if opensReply { self?.mirrorBannerReplies() }
+        }
+        if !performed {
+            logger.log("Banner action \(name) not offered by the notification; it offers \(NotificationActions.appActions(of: el))",
+                       level: .warn, tag: "Custom")
         }
     }
 

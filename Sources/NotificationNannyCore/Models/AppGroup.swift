@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import SwiftUI
@@ -11,17 +12,51 @@ package enum BannerMode: String, Codable {
 
 package enum BannerRedaction: String, Codable { case blur, clear }
 
-/// An optional RGB color stored as one value.
+/// An optional RGB color stored as one value, in extended sRGB: the same numbers as sRGB inside
+/// its range, and beyond it for the more vivid colors of wide gamut displays.
 package struct BannerTint: Codable, Equatable {
     package var r: Double
     package var g: Double
     package var b: Double
+    /// How much of the color a background shows over the glass; 1 is exactly the color. Text
+    /// colors ignore it.
+    package var strength: Double
 
-    package init(r: Double, g: Double, b: Double) {
-        self.r = r; self.g = g; self.b = b
+    /// The least strength Settings offers, so a tint never disappears completely.
+    package static let minimumStrength = 0.2
+    /// How strongly banners showed a color before strength existed, so colors saved then look
+    /// the same after updating.
+    package static let legacyStrength = 0.55 * 0.45
+    /// Wide enough for any color a display shows; values outside are refused or clamped.
+    package static let componentRange: ClosedRange<Double> = -1...2
+
+    package init(r: Double, g: Double, b: Double, strength: Double = 1) {
+        self.r = r; self.g = g; self.b = b; self.strength = strength
     }
 
-    package var color: Color { Color(red: r, green: g, blue: b) }
+    package init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        r = try c.decode(Double.self, forKey: .r)
+        g = try c.decode(Double.self, forKey: .g)
+        b = try c.decode(Double.self, forKey: .b)
+        strength = try c.decodeIfPresent(Double.self, forKey: .strength) ?? Self.legacyStrength
+    }
+
+    /// A color's components, as stored.
+    package init(_ color: Color, strength: Double = 1) {
+        let c = NSColor(color).usingColorSpace(.extendedSRGB) ?? .black
+        func clamped(_ v: CGFloat) -> Double { min(max(Double(v), Self.componentRange.lowerBound), Self.componentRange.upperBound) }
+        self.init(r: clamped(c.redComponent), g: clamped(c.greenComponent), b: clamped(c.blueComponent), strength: strength)
+    }
+
+    package var color: Color { Self.color(r: r, g: g, b: b) }
+
+    package static func color(r: Double, g: Double, b: Double) -> Color {
+        Color(nsColor: NSColor(colorSpace: .extendedSRGB, components: [r, g, b, 1].map { CGFloat($0) }, count: 4))
+    }
+
+    /// The color at its strength, as a banner background paints it.
+    package var background: Color { color.opacity(strength) }
 }
 
 struct AppGroup: Identifiable, Codable, Equatable {
@@ -88,7 +123,7 @@ struct AppGroup: Identifiable, Codable, Equatable {
         } else if let r = try c.decodeIfPresent(Double.self, forKey: .bannerColorR),
                   let g = try c.decodeIfPresent(Double.self, forKey: .bannerColorG),
                   let b = try c.decodeIfPresent(Double.self, forKey: .bannerColorB) {
-            bannerTint = BannerTint(r: r, g: g, b: b)
+            bannerTint = BannerTint(r: r, g: g, b: b, strength: BannerTint.legacyStrength)
         } else {
             bannerTint = nil
         }

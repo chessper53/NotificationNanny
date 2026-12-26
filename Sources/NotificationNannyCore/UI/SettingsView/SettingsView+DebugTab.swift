@@ -84,7 +84,7 @@ struct DebugTabView: View {
                 } label: {
                     Label { LocalizedText("Paste") } icon: { Image(systemName: "clipboard") }
                 }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .buttonStyle(.nannySecondary).controlSize(.small)
                 Button {
                     let applied = Diagnostics.applyReport(pasteText, to: settings)
                     applyResult = applied.isEmpty
@@ -179,7 +179,7 @@ struct DebugTabView: View {
                     Button { repositioner.dumpBannerDiagnostics() } label: {
                         Label { LocalizedText("Dump") } icon: { Image(systemName: "list.bullet.indent") }
                     }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .buttonStyle(.nannySecondary).controlSize(.small)
                     .disabled(!repositioner.isObserving)
                 }
                 Divider().padding(.leading, 14)
@@ -189,7 +189,7 @@ struct DebugTabView: View {
                     Button { repositioner.sendBurstTest(count: burstCount) } label: {
                         Label { LocalizedText("Send") } icon: { Image(systemName: "paperplane.fill") }
                     }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .buttonStyle(.nannySecondary).controlSize(.small)
                 }
                 Divider().padding(.leading, 14)
                 toolRow(title: "Edge-case notifications",

@@ -173,11 +173,10 @@ struct InstalledAppIndex: Sendable {
     }
 
     private mutating func add(_ app: URL) {
-        // Read Info.plist directly to avoid Bundle overhead for every installed app.
-        var names = [
-            app.deletingPathExtension().lastPathComponent,
-            FileManager.default.displayName(atPath: app.path),
-        ]
+        // Read Info.plist directly to avoid Bundle overhead for every installed app. Not
+        // FileManager's displayName: resolving it makes macOS check Full Disk Access and App
+        // Management for the app, which this never needs.
+        var names = [app.deletingPathExtension().lastPathComponent]
         let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
         for k in Self.nameKeys {
             if let n = info?[k] as? String { names.append(n) }

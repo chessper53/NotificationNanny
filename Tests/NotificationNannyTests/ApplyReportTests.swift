@@ -26,7 +26,6 @@ struct ApplyReportTests {
         #expect(s.protectDesktopWidgets == false)
         #expect(s.avoidNCPanel == false)
         #expect(s.pauseWhileStreaming == false)
-        #expect(s.pauseDuringFocus == false)
         #expect(s.autoDismissSeconds == 9)
         #expect(abs(s.bannerScale - 1.75) < 0.001)
         #expect(!changes.isEmpty)

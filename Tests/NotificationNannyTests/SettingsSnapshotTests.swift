@@ -176,7 +176,6 @@ struct SettingsSnapshotTests {
             "knownAppNames": ["Calendar", "FaceTime", "Mail", "Messages", "Notes", "Reminders"],
             "settingsAppearance": "system",
             "holdWhileAsleep": true,
-            "pauseDuringFocus": true,
         ])
         return AppSettings(defaults: defaults, knownAppsFileURL: knownAppsFile)
     }

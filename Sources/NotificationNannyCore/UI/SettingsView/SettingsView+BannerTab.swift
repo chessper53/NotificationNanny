@@ -6,25 +6,31 @@ struct BannerTabView: View {
     @EnvironmentObject var repositioner: NotificationRepositioner
     @State private var previewReplay = 0
 
-    /// The group being edited, nil for All apps.
-    @State private var scope: UUID?
+    /// The group being edited, nil for All apps; Settings shares it with the Position tab.
+    private let sharedScope: Binding<UUID?>?
+    @State private var ownScope: UUID?
+    private var scopeBinding: Binding<UUID?> { sharedScope ?? $ownScope }
+    private var scope: UUID? { scopeBinding.wrappedValue }
 
+    init(scope: Binding<UUID?>) {
+        sharedScope = scope
+    }
+
+    /// A tab of its own, as the snapshot tests render it.
     init(initialScope: UUID? = nil) {
-        _scope = State(initialValue: initialScope)
+        sharedScope = nil
+        _ownScope = State(initialValue: initialScope)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            BannerScopeBar(groupID: $scope)
+            BannerScopeBar(groupID: scopeBinding)
             if let scope, settings.group(by: scope) != nil {
                 // Its own identity per group, so nothing carries over from one to the next.
                 BannerGroupEditor(groupID: scope).id(scope)
             } else {
                 allApps
             }
-        }
-        .onChange(of: settings.appGroups) { _, groups in
-            if let id = scope, !groups.contains(where: { $0.id == id }) { scope = nil }
         }
     }
 
@@ -45,6 +51,10 @@ struct BannerTabView: View {
                                current: settings.hasBannerColor ? settings.bannerColor : nil,
                                onDefault: { settings.clearBannerColor() },
                                onPick: { settings.bannerColor = $0 })
+                if let tint = settings.bannerTint {
+                    TintStrengthSlider(value: Binding(get: { settings.bannerTint?.strength ?? tint.strength },
+                                                      set: { settings.bannerTint?.strength = $0 }))
+                }
                 SettingsNote(settings.hasBannerColor ? "Tint active. Custom renderer on" : "No tint")
             }
 
@@ -65,8 +75,8 @@ struct BannerTabView: View {
                     CardActionButton.replay { previewReplay &+= 1 }
                 }
                 AnimationPreviewPane(animation: settings.bannerAnimation, replay: previewReplay,
-                                     tint: settings.hasBannerColor ? settings.bannerColor : .clear,
-                                     textColor: settings.effectiveBannerTextColor ?? .primary)
+                                     tint: settings.bannerTint?.background ?? .clear,
+                                     textColor: settings.effectiveBannerTextColor)
                     .animationPreviewWell { previewReplay &+= 1 }
                 AnimationChipGrid(selected: settings.bannerAnimation) {
                     settings.bannerAnimation = $0
@@ -115,8 +125,10 @@ struct AnimationPreviewPane: View {
     let animation: BannerAnimation
     let replay: Int
     var tint: Color = .clear
-    /// Follow native text contrast unless the user selects a color.
-    var textColor: Color = .primary
+    /// Nil follows native text contrast, as the banner does; see TintContrast.
+    var textColor: Color? = nil
+
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var animX: CGFloat = 0
     @State private var animY: CGFloat = 0
@@ -140,17 +152,19 @@ struct AnimationPreviewPane: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color.nannyRaised(0.25)).frame(width: 26, height: 26)
             VStack(alignment: .leading, spacing: 4) {
-                RoundedRectangle(cornerRadius: 3).fill(textColor.opacity(0.85)).frame(width: 64, height: 6)
-                RoundedRectangle(cornerRadius: 3).fill(textColor.opacity(0.55)).frame(width: 104, height: 6)
+                RoundedRectangle(cornerRadius: 3).fill((textColor ?? .primary).opacity(0.85)).frame(width: 64, height: 6)
+                RoundedRectangle(cornerRadius: 3).fill((textColor ?? .primary).opacity(0.55)).frame(width: 104, height: 6)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(width: 220)
+        .environment(\.colorScheme, textColor == nil
+                     ? TintContrast.scheme(on: tint, over: colorScheme) ?? colorScheme : colorScheme)
         .background {
             ZStack {
                 Color.nannyAdaptive(light: .white.withAlphaComponent(0.85), dark: .black.withAlphaComponent(0.5))
-                if tint != .clear { tint.opacity(0.45) }
+                if tint != .clear { tint }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

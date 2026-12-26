@@ -141,7 +141,6 @@ enum Diagnostics {
             ("App filter in custom Notification Center", settings.customNotificationCenterAppFilter),
             ("Follow active screen",    settings.followActiveScreen),
             ("Pause while screen-sharing", settings.pauseWhileStreaming),
-            ("Pause during Focus",      settings.pauseDuringFocus),
         ]
         let onList  = toggles.filter { $0.1 }.map(\.0)
         let offList = toggles.filter { !$0.1 }.map(\.0)
@@ -250,7 +249,6 @@ enum Diagnostics {
                 ("Custom Notification Center",      { settings.customNotificationCenter = $0 }),
                 ("Follow active screen",            { settings.followActiveScreen = $0 }),
                 ("Pause while screen-sharing",      { settings.pauseWhileStreaming = $0 }),
-                ("Pause during Focus",              { settings.pauseDuringFocus = $0 }),
             ]
             for (label, apply) in toggles {
                 if onSeg.contains(label)  { apply(true);  changes.append("\(label): on") }

@@ -19,7 +19,7 @@ struct TintMigrationTests {
         }
         """.data(using: .utf8)!
         let g = try JSONDecoder().decode(AppGroup.self, from: json)
-        #expect(g.bannerTint == BannerTint(r: 0.5, g: 0.25, b: 0.75))
+        #expect(g.bannerTint == BannerTint(r: 0.5, g: 0.25, b: 0.75, strength: BannerTint.legacyStrength))
     }
 
     @Test func appGroup_migratesLegacyRGB() throws {
@@ -35,7 +35,7 @@ struct TintMigrationTests {
         }
         """.data(using: .utf8)!
         let g = try JSONDecoder().decode(AppGroup.self, from: json)
-        #expect(g.bannerTint == BannerTint(r: 1, g: 0, b: 0))
+        #expect(g.bannerTint == BannerTint(r: 1, g: 0, b: 0, strength: BannerTint.legacyStrength))
         #expect(g.hasBannerColor)
     }
 
@@ -85,7 +85,7 @@ struct TintMigrationTests {
         }
         """.data(using: .utf8)!
         let p = try JSONDecoder().decode(Preset.self, from: json)
-        #expect(p.bannerTint == BannerTint(r: 0.2, g: 0.4, b: 0.6))
+        #expect(p.bannerTint == BannerTint(r: 0.2, g: 0.4, b: 0.6, strength: BannerTint.legacyStrength))
     }
 
     @Test func preset_legacyRGB_ignoredWhenHasColorFalse() throws {

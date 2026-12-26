@@ -19,7 +19,8 @@ struct BannerScopeBar: View {
     }
 }
 
-/// Group placement and appearance cards; nil overrides follow All apps.
+/// Group appearance cards; nil overrides follow All apps. The group's position is on the
+/// Position tab.
 struct BannerGroupEditor: View {
     let groupID: UUID
 
@@ -34,7 +35,6 @@ struct BannerGroupEditor: View {
         if let group {
             VStack(alignment: .leading, spacing: 14) {
                 appsCard(group)
-                positionCard(group)
                 scaleCard(group)
                 backgroundCard(group)
                 animationCard(group)
@@ -51,23 +51,6 @@ struct BannerGroupEditor: View {
                 .buttonStyle(.nannyProminent).controlSize(.regular)
             }
         }
-    }
-
-    // MARK: Where
-
-    private func positionCard(_ group: AppGroup) -> some View {
-        let screen = settings.resolvedTargetScreen(forGroupID: group.id)
-            ?? settings.resolvedTargetScreen()
-            ?? NSScreen.main ?? NSScreen.screens[0]
-        return PositionCard(titleKey: "Position", screen: screen,
-                            display: Binding(
-                                get: { settings.group(by: group.id)?.targetDisplayID ?? 0 },
-                                set: { settings.setGroupTargetDisplay($0, forGroupID: group.id) }
-                            ),
-                            resolvedDisplay: settings.resolvedTargetScreen(forGroupID: group.id),
-                            zeroLabelKey: "Default", placement: settings.placementBinding(for: group.id),
-                            previewHeight: 220,
-                            noteKey: "This exception group's own place, on the screen picked above. Default is the screen All apps use.")
     }
 
     // MARK: Looks
@@ -92,23 +75,31 @@ struct BannerGroupEditor: View {
             SettingsCardHeader("Background Color")
             ColorSwatchRow(isDefault: false, current: group.bannerTint?.color, showsDefault: false,
                            onDefault: {},
-                           onPick: { color in update { $0.bannerTint = SettingsColors.tint(of: color) } }) {
+                           onPick: { color in
+                               update { $0.bannerTint = SettingsColors.tint(of: color, strength: $0.bannerTint?.strength ?? 1) }
+                           }) {
                 FollowChip(titleKey: "Same as All apps", selected: group.bannerTint == nil) {
                     update { $0.bannerTint = nil }
                 }
+            }
+            if let tint = group.bannerTint {
+                TintStrengthSlider(value: Binding(
+                    get: { settings.group(by: group.id)?.bannerTint?.strength ?? tint.strength },
+                    set: { v in update { $0.bannerTint?.strength = v } }
+                ))
             }
         }
     }
 
     private func animationCard(_ group: AppGroup) -> some View {
         let effective = group.bannerAnimation ?? settings.bannerAnimation
-        let tint = group.bannerTint?.color ?? (settings.hasBannerColor ? settings.bannerColor : .clear)
+        let tint = settings.effectiveBannerColor(forGroupID: group.id)
         return SettingsCard {
             SettingsCardHeader(titleKey: "Animation") {
                 CardActionButton.replay { previewReplay &+= 1 }
             }
             AnimationPreviewPane(animation: effective, replay: previewReplay, tint: tint,
-                                 textColor: settings.effectiveBannerTextColor ?? .primary)
+                                 textColor: settings.effectiveBannerTextColor)
                 .animationPreviewWell { previewReplay &+= 1 }
             FollowChip(titleKey: "Same as All apps", selected: group.bannerAnimation == nil) {
                 update { $0.bannerAnimation = nil }
@@ -151,7 +142,7 @@ struct BannerGroupEditor: View {
     private func appsCard(_ group: AppGroup) -> some View {
         GroupAppPicker(assigned: group.appNames, knownApps: settings.knownAppNames,
                        owner: { settings.group(for: $0)?.name },
-                       noteKey: "Apps in an exception group use its settings below instead of All apps'. An app is in one exception group at most.",
+                       noteKey: "Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most.",
                        onAdd: { settings.addApp($0, toGroup: group.id) },
                        onRemove: { settings.removeApp($0, fromGroup: group.id) })
     }

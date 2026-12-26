@@ -16,8 +16,7 @@ package final class AccessibilityPermissionMonitor {
     }
 
     func request() {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        ControlPermission.request()
         refresh()
     }
 
