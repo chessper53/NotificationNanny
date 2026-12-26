@@ -36,7 +36,9 @@ struct CalendarDayViewTests {
         ]
         let day = try #require(CalendarDayView.read(elements, bannerMinX: 1350, firstButtonTop: 256, now: clock(11, 2)))
         // From 3.5 points above the whole day text to 5 above the first button.
-        #expect(day.height == 256 - 5 - (140 - 3.5))
+        let top: CGFloat = 140 - 3.5
+        let bottom: CGFloat = 256 - 5
+        #expect(day.height == bottom - top)
         #expect(day.allDayLabel?.text == "all-day")
         #expect(day.allDay.map(\.text) == ["Boxing Day"])
         #expect(day.allDayIcon != nil)
@@ -44,7 +46,8 @@ struct CalendarDayViewTests {
         #expect(day.hours.isEmpty)
         #expect(day.events.map(\.text) == ["Team sync", "Lunch"])
         // Placed relative to the view: the event sits 70.5 points down, 90 in.
-        #expect(day.events.first?.frame.origin == CGPoint(x: 90, y: 207 - 136.5))
+        let eventTop: CGFloat = 207 - top
+        #expect(day.events.first?.frame.origin == CGPoint(x: 90, y: eventTop))
     }
 
     @Test func otherTimesInTheColumn_markHours() throws {
