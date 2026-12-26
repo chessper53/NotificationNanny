@@ -54,13 +54,13 @@ jobs:
       matrix:
         include:
           - name: settings and backup
-            filter: 'NotificationNannyTests\.(AppGroupTests|AppSettingsPersistenceTests|AppSettingsTests|ApplyReportTests|BackupCompletenessTests|BackupKnownAppsTests|BackupValidationTests|E2ESettingsTests|ExportSchemaTests|PresetTests|ResetAllSettingsTests|SettingsSnapshotTests|SnoozeTests|SoundGroupTests|TintMigrationTests)'
+            filter: 'NotificationNannyTests\.(AppGroupTests|AppSettingsPersistenceTests|AppSettingsTests|ApplyReportTests|BackupCompletenessTests|BackupKnownAppsTests|BackupValidationTests|BannerTintStrengthTests|E2ESettingsTests|ExportSchemaTests|PresetTests|ResetAllSettingsTests|SettingsSnapshotTests|SnoozeTests|SoundGroupTests|TintMigrationTests)'
           - name: banners and placement
-            filter: 'NotificationNannyTests\.(BannerDecisionTests|BannerDismissTimersTests|BannerOverlayHeightTests|BannerPileGeometryTests|NotificationPositionGeometryTests|NotificationPositionTests|ParkedWindowHomeTests|PileOrderTests|ScreenPlacementTests)'
+            filter: 'NotificationNannyTests\.(BannerDecisionTests|BannerDismissTimersTests|BannerOverlayHeightTests|BannerPileGeometryTests|CalendarDayViewTests|NotificationPositionGeometryTests|NotificationPositionTests|ParkedWindowHomeTests|PileOrderTests|ScreenPlacementTests)'
           - name: Notification Center panel and widgets
             filter: 'NotificationNannyTests\.(ClockClickQueueTests|ClockHitAreaTests|NCActionNamesTests|NCMenuTickTests|NCPanelModelTests|NCPanelOffsetTests|NCWidgetPlacementTests|WidgetBlankTests)'
           - name: diagnostics and system
-            filter: 'NotificationNannyTests\.(AppIconCacheTests|AppNameFromDescriptionTests|AXIntegrationTests|AXStringTests|CrashDiagnosticsTests|InstalledAppIndexLocalizedNameTests|LogPrivacyTests|NannyLoggerTests)'
+            filter: 'NotificationNannyTests\.(AppIconCacheTests|AppNameFromDescriptionTests|AXIntegrationTests|AXStringTests|CrashDiagnosticsTests|InstalledAppIndexLocalizedNameTests|LogPrivacyTests|NannyLoggerTests|PrivacyAccessTests)'
     steps:
       - uses: actions/checkout@v7
 
