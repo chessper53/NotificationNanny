@@ -1554,6 +1554,12 @@ package final class NotificationRepositioner: ObservableObject {
             // A held banner is expanded only to stop it expiring; see holdBanner.
             content.expanded = NotificationActions.isExpanded(element)
                 && !heldBanners.contains(element.identifier ?? "")
+            if content.expanded, let layout = NotificationActions.expandedButtons(of: element, actions: content.actions) {
+                content.shownActions = layout.shown
+                content.moreActionsTitle = layout.more
+                content.dayView = CalendarDayView.read(NotificationActions.dayViewElements(of: element),
+                                                       bannerMinX: element.point()?.x ?? 0, firstButtonTop: layout.top)
+            }
             if let field = NotificationActions.replyField(in: element) {
                 content.reply = field.stringAttribute(kAXValueAttribute as String) ?? ""
                 content.replyPlaceholder = field.stringAttribute(kAXPlaceholderValueAttribute as String) ?? ""

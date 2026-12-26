@@ -23,6 +23,51 @@ final class NotificationActions {
             .filter { !builtIn.contains($0) }
     }
 
+    /// The buttons an expanded banner shows itself, top to bottom, and the title of the menu
+    /// button under them that holds the rest ("More Actions…"), and where the first one starts;
+    /// nil when it shows none.
+    nonisolated static func expandedButtons(of el: AXUIElement, actions: [String])
+        -> (shown: [String], more: String?, top: CGFloat)? {
+        let names = Set(actions)
+        var buttons: [(name: String, y: CGFloat)] = []
+        var menus: [(name: String, y: CGFloat)] = []
+        func walk(_ e: AXUIElement, _ depth: Int) {
+            guard depth < 4 else { return }
+            let role = e.stringAttribute(kAXRoleAttribute as String)
+            let title = e.stringAttribute(kAXTitleAttribute as String) ?? e.stringAttribute(kAXDescriptionAttribute as String) ?? ""
+            let y = e.point()?.y ?? 0
+            if role == (kAXButtonRole as String), names.contains(title) { buttons.append((title, y)) }
+            if role == (kAXMenuButtonRole as String), !title.isEmpty { menus.append((title, y)) }
+            for child in e.children() { walk(child, depth + 1) }
+        }
+        walk(el, 0)
+        guard let top = buttons.map(\.y).min() else { return nil }
+        // The header has a menu button of its own; the one meant here sits under the buttons.
+        let more = menus.filter { $0.y > top }.max { $0.y < $1.y }?.name
+        return (buttons.sorted { $0.y < $1.y }.map(\.name), more, top)
+    }
+
+    /// The texts and images an expanded banner shows, for CalendarDayView.
+    nonisolated static func dayViewElements(of el: AXUIElement) -> [CalendarDayView.Element] {
+        var found: [CalendarDayView.Element] = []
+        func walk(_ e: AXUIElement, _ depth: Int) {
+            guard depth < 4 else { return }
+            let role = e.stringAttribute(kAXRoleAttribute as String)
+            if role == (kAXStaticTextRole as String) || role == (kAXImageRole as String),
+               let origin = e.point(), let size = e.size() {
+                var names: CFArray?
+                AXUIElementCopyActionNames(e, &names)
+                let text = e.stringAttribute(kAXValueAttribute as String) ?? e.stringAttribute(kAXTitleAttribute as String) ?? ""
+                found.append(.init(isImage: role == (kAXImageRole as String), text: cleanAXString(text),
+                                   frame: CGRect(origin: origin, size: size),
+                                   hasActions: ((names as? [String]) ?? []).isEmpty == false))
+            }
+            for child in e.children() { walk(child, depth + 1) }
+        }
+        for child in el.children() { walk(child, 1) }
+        return found
+    }
+
     /// Hide Details is offered only while the native action buttons are expanded.
     static func isExpanded(_ el: AXUIElement) -> Bool {
         isExpanded(el, hideDetails: NCActionNames.hideDetails)

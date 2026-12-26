@@ -109,6 +109,12 @@ struct BannerContent: Equatable {
     var actions: [String] = []
     /// The real banner shows its buttons ("Show Details" was used).
     var expanded = false
+    /// The buttons the expanded real banner shows, in its order, and the title of the menu row
+    /// under them that holds the other actions; nil where it shows every action.
+    var shownActions: [String]? = nil
+    var moreActionsTitle: String? = nil
+    /// Calendar's day around the event, shown above the buttons; see CalendarDayView.
+    var dayView: CalendarDayView? = nil
     /// What is typed in the real banner's open reply field; nil while none is open.
     var reply: String? = nil
     var replyPlaceholder = ""
@@ -119,6 +125,7 @@ struct BannerContent: Equatable {
     static func == (l: BannerContent, r: BannerContent) -> Bool {
         l.appName == r.appName && l.title == r.title && l.subtitle == r.subtitle && l.body == r.body
             && l.actions == r.actions && l.expanded == r.expanded && l.reply == r.reply && l.time == r.time
+            && l.shownActions == r.shownActions && l.moreActionsTitle == r.moreActionsTitle && l.dayView == r.dayView
     }
 }
 
@@ -140,6 +147,11 @@ enum BannerLook {
     static var rim: Double { value("RIM", 0.25) }
     /// The hairline above each of the app's buttons when the details are shown.
     static var divider: Double { value("DIVIDER", 0.12) }
+    /// Calendar's day view: its timeline, the darker row of whole day events on top, and the
+    /// neutral fill for its entries.
+    static var dayTimeline: Double { value("DAY_TIMELINE", 0.09) }
+    static var dayAllDay: Double { value("DAY_ALL_DAY", 0.035) }
+    static var dayBlock: Double { value("DAY_BLOCK", 0.16) }
     /// The Options pill shown on hover.
     static var pill: Double { value("PILL", 0.12) }
     /// The reply field's fill and edge.
@@ -358,6 +370,7 @@ struct BannerCard: View {
     @State private var menuAnchor: MenuAnchor = MenuAnchor()
     @State private var pillFrame: CGRect = .zero
     @State private var moreAnchor: MenuAnchor = MenuAnchor()
+    @State private var moreRowAnchor: MenuAnchor = MenuAnchor()
 
     typealias Metrics = CustomBannerView.Metrics
 
@@ -489,6 +502,8 @@ struct BannerCard: View {
         static let divider: CGFloat = 1
         static let sideInset: CGFloat = 16
         static let bottom: CGFloat = 7
+        /// Between the header's last line and Calendar's day view.
+        static let gapAboveDayView: CGFloat = 12
         /// Field height plus spacing fills the native 40 point reply area.
         static let replyHeight: CGFloat = 27
         /// More button and chevron positions relative to the top right.
@@ -502,6 +517,9 @@ struct BannerCard: View {
         let shape = RoundedRectangle(cornerRadius: Metrics.cornerRadius * scale, style: .continuous)
         return VStack(spacing: 0) {
             summary
+            if content.expanded, let day = content.dayView {
+                dayViewArea(day).padding(.top, Expanded.gapAboveDayView * scale)
+            }
             // Keep button height fixed and give the remaining height to multiline text.
             if content.expanded { expandedButtons.fixedSize(horizontal: false, vertical: true) }
         }
@@ -520,16 +538,29 @@ struct BannerCard: View {
         .coordinateSpace(name: Self.space)
     }
 
+    /// The rows the real banner shows; an open reply lists every action, as it does natively.
+    private var rowActions: [String] {
+        content.reply == nil ? content.shownActions ?? content.actions : content.actions
+    }
+
+    /// What the More Actions row opens: the actions without a row of their own.
+    private var moreActions: [String] {
+        guard content.reply == nil, content.moreActionsTitle != nil else { return [] }
+        let shown = Set(rowActions)
+        return content.actions.filter { !shown.contains($0) }
+    }
+
     /// Native expanded actions use centered titles and a divider above each row.
     private var expandedButtons: some View {
         VStack(spacing: 0) {
-            ForEach(Array(content.actions.enumerated()), id: \.element) { index, name in
+            ForEach(Array(rowActions.enumerated()), id: \.element) { index, name in
                 // With a reply open, its field takes the first button's hairline, and the
-                // send button sits right under the field.
+                // send button sits right under the field. Calendar's layout, with its More
+                // Actions row, has no hairline above the first button.
                 if let reply = content.reply, index == 0 {
                     divider
                     replyField(reply)
-                } else {
+                } else if index > 0 || content.moreActionsTitle == nil || content.reply != nil {
                     divider
                 }
                 let sends = content.reply != nil && index == 0
@@ -545,10 +576,101 @@ struct BannerCard: View {
                 .buttonStyle(.plain)
                 .disabled(waiting)
             }
+            if let title = content.moreActionsTitle, !moreActions.isEmpty {
+                divider
+                Button { moreRowAnchor.popUp(moreActions, onAction) } label: {
+                    HStack(spacing: 4 * scale) {
+                        Text(title).font(.system(size: Metrics.fontSize * scale))
+                        Image(systemName: "chevron.down").font(.system(size: 9 * scale, weight: .semibold))
+                    }
+                    .foregroundStyle(titleStyle)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Expanded.buttonHeight * scale)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background(MenuAnchorView(anchor: moreRowAnchor))
+            }
         }
         .padding(.horizontal, Expanded.sideInset * scale)
         .padding(.top, Expanded.gapAboveButtons * scale)
         .padding(.bottom, Expanded.bottom * scale)
+    }
+
+    /// Calendar's day view, redrawn edge to edge from its texts: a darker row of whole day
+    /// events, the current time in red with its line, and a block for each event. One neutral colour stands
+    /// in for the calendars' own, which aren't readable.
+    private func dayViewArea(_ day: CalendarDayView) -> some View {
+        let s = scale
+        let block = Color.primary.opacity(BannerLook.dayBlock)
+        return GeometryReader { geo in
+            let width = geo.size.width
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 0) {
+                    Rectangle().fill(Color.primary.opacity(BannerLook.dayAllDay)).frame(height: day.allDayHeight * s)
+                    Rectangle().fill(Color.primary.opacity(BannerLook.dayTimeline))
+                }
+                if day.allDayHeight > 0 {
+                    if let label = day.allDayLabel {
+                        // Calendar's box is tight for our font: end where it ends instead.
+                        Text(label.text).font(.system(size: 12 * s)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                            .frame(width: label.frame.maxX * s, height: label.frame.height * s, alignment: .trailing)
+                            .offset(y: label.frame.minY * s)
+                    }
+                    if let first = day.allDay.first {
+                        let start = min(day.allDayIcon?.minX ?? first.frame.minX, first.frame.minX) - 3
+                        let pillHeight = max(day.allDayHeight - 6, 12) * s
+                        Capsule().fill(block)
+                            .frame(width: max(width - 4 * s - start * s, 0), height: pillHeight)
+                            .offset(x: start * s, y: (day.allDayHeight * s - pillHeight) / 2)
+                        if let icon = day.allDayIcon {
+                            Image(systemName: "star.circle.fill").font(.system(size: 12 * s))
+                                .frame(width: icon.width * s, height: icon.height * s)
+                                .offset(x: icon.minX * s, y: icon.minY * s)
+                        }
+                        Text(day.allDay.map(\.text).joined(separator: ", "))
+                            .font(.system(size: 12 * s, weight: .medium)).lineLimit(1)
+                            .frame(width: max(width - 8 * s - first.frame.minX * s, 0), height: first.frame.height * s, alignment: .leading)
+                            .offset(x: first.frame.minX * s, y: first.frame.minY * s)
+                    }
+                }
+                ForEach(Array(day.hours.enumerated()), id: \.offset) { _, hour in
+                    Text(hour.text).font(.system(size: 11 * s).monospacedDigit()).foregroundStyle(.secondary)
+                        .lineLimit(1).fixedSize()
+                        .frame(width: hour.frame.maxX * s, height: hour.frame.height * s, alignment: .trailing)
+                        .offset(y: hour.frame.minY * s)
+                }
+                ForEach(Array(day.events.enumerated()), id: \.offset) { _, event in
+                    let height = 14 * s
+                    HStack(spacing: 4 * s) {
+                        RoundedRectangle(cornerRadius: 1 * s).fill(Color.primary.opacity(0.55)).frame(width: 2.5 * s)
+                            .padding(.vertical, 2 * s)
+                        Text(event.text).font(.system(size: 11 * s, weight: .medium)).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.leading, 2 * s)
+                    .frame(width: (event.frame.width + 8) * s, height: height)
+                    .background(RoundedRectangle(cornerRadius: 3 * s).fill(block))
+                    .offset(x: (event.frame.minX - 7) * s, y: event.frame.midY * s - height / 2)
+                }
+                if let now = day.now {
+                    let height = 15 * s
+                    Rectangle().fill(Color.red)
+                        .frame(width: max(width - now.frame.maxX * s, 0), height: 1.5 * s)
+                        .offset(x: now.frame.maxX * s, y: now.frame.midY * s - 0.75 * s)
+                    Text(now.text).font(.system(size: 11 * s, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 4 * s)
+                        .frame(height: height)
+                        .background(Capsule().fill(Color.red))
+                        .offset(x: (now.frame.minX - 2) * s, y: now.frame.midY * s - height / 2)
+                }
+            }
+            .frame(width: width, height: day.height * s, alignment: .topLeading)
+        }
+        .frame(height: day.height * s)
+        .clipped()
+        .accessibilityElement(children: .combine)
     }
 
     private var divider: some View {
