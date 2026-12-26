@@ -81,7 +81,6 @@ Posts are ordered and use seconds since the previous post:
 | `delay:panel` | Toggle Notification Center through the clock |
 | `delay:clock:N` | Click display N's clock; ordering comes from `watch --screens` |
 | `delay:expand:App` | Expand the Lab app's stack in the open panel |
-| `delay:focus:on` or `delay:focus:off` | Change the fake Focus store; requires `--focus` |
 | `delay:wake` | Simulate a system wake |
 | `delay:shot:name` | Save a screenshot under `build/notify-lab` |
 
@@ -100,7 +99,6 @@ Posts are ordered and use seconds since the previous post:
 | `--display N` | Force display N from `watch --screens` |
 | `--keep-existing` | Preserve banners already present at startup |
 | `--group App:P[:mode]` | Repeatable group override, with optional `native` or `custom` mode |
-| `--focus` | Enable pausing with an isolated, initially active fake Focus store |
 
 Outputs are `build/notify-lab/last-app.log`, `logs/`, `last-run.txt`, and optionally
 `last-oslog.txt`; the runner also prints CPU time and memory. Matrix results and

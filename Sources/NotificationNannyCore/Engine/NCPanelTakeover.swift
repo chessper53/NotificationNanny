@@ -1123,12 +1123,14 @@ final class NCPanelTakeover: ObservableObject {
     func perform(_ action: String, on row: NCPanelRow) {
         menu = nil
         guard let el = rowElements[row.id] else { return }
-        actions.perform(action, id: row.id, on: el) { [weak self] opensReply in
+        let performed = actions.perform(action, id: row.id, on: el) { [weak self] opensReply in
             guard let self else { return }
             self.refreshSoon()
             if opensReply { self.mirrorReplies() }
         }
-        logger.log("Action \(action) on \(row.appName)", tag: "Panel")
+        logger.log(performed ? "Action \(action) on \(row.appName)"
+                   : "Action \(action) on \(row.appName) not offered; it offers \(NotificationActions.appActions(of: el))",
+                   level: performed ? .info : .warn, tag: "Panel")
     }
 
     /// Toggle the native row's action buttons.

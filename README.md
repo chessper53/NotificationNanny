@@ -56,7 +56,7 @@ If you installed before 8.0.5 and `brew update` shows an error for this tap, run
 - Drag banners anywhere on a live preview of your screen, with separate positions for each display, or let them follow your cursor.
 - Scale banners from 50% to 250%, tint the background or text, pick an animation, or blur the text for privacy.
 - Group apps and give each group its own position, screen, size, tint and animation.
-- Close banners after 1 to 300 seconds, hold them while your display sleeps, and pause them during Focus or screen sharing.
+- Close banners after 1 to 300 seconds, hold them while your display sleeps, and pause them during screen sharing.
 - Reply right in a custom banner, which keeps the app's own buttons.
 - Click the clock for a Notification Center of your own. It copies the system's and uses your colours, and you choose its size, side and screen. It can filter by app and show your widgets too.
 - Save up to 5 presets, switch between them in one click, and back up or import your settings.

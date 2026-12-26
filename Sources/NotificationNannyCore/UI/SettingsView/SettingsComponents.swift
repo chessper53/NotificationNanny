@@ -141,6 +141,22 @@ struct SettingsScaleSlider: View {
     }
 }
 
+/// How strongly a background color covers the glass; 100% is exactly the color picked.
+struct TintStrengthSlider: View {
+    @Binding var value: Double
+
+    var body: some View {
+        HStack(spacing: 8) {
+            LocalizedText("Strength").font(.caption2).foregroundStyle(.secondary)
+            Slider(value: $value, in: BannerTint.minimumStrength...1)
+                .onChange(of: value) { _, v in if v != 1, abs(v - 1) < 0.02 { value = 1 } }
+                .controlSize(.mini)
+            Text("\(Int((value * 100).rounded()))%")
+                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).frame(width: 38, alignment: .trailing)
+        }
+    }
+}
+
 // MARK: Choices
 
 struct AnimationChip: View {
@@ -300,17 +316,17 @@ enum SettingsColors {
     ] + presets.filter { $0.0 != "Teal" && $0.0 != "Pink" }
 
     static func isMatch(_ a: Color, _ b: Color) -> Bool {
-        let ca = NSColor(a).usingColorSpace(.sRGB)
-        let cb = NSColor(b).usingColorSpace(.sRGB)
+        let ca = NSColor(a).usingColorSpace(.extendedSRGB)
+        let cb = NSColor(b).usingColorSpace(.extendedSRGB)
         guard let ca, let cb else { return false }
         return abs(ca.redComponent   - cb.redComponent)   < 0.03 &&
                abs(ca.greenComponent - cb.greenComponent) < 0.03 &&
                abs(ca.blueComponent  - cb.blueComponent)  < 0.03
     }
 
-    static func tint(of color: Color) -> BannerTint {
-        let c = NSColor(color).usingColorSpace(.sRGB) ?? .black
-        return BannerTint(r: Double(c.redComponent), g: Double(c.greenComponent), b: Double(c.blueComponent))
+    /// A picked color, keeping the strength the previous one had.
+    static func tint(of color: Color, strength: Double = 1) -> BannerTint {
+        BannerTint(color, strength: strength)
     }
 }
 
@@ -558,29 +574,62 @@ struct NannyProminentButtonStyle: ButtonStyle {
     private struct ProminentLabel: View {
         let configuration: Configuration
         let fill: Color
-        @Environment(\.controlSize) private var size
-        @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
-            let (h, v, font): (CGFloat, CGFloat, Font) = switch size {
-            case .mini: (7, 2, .caption2)
-            case .small: (9, 3, .caption)
-            default: (12, 6, .callout)
+            NannyButtonLabel(label: configuration.label, isPressed: configuration.isPressed) { shape, pressed in
+                shape.fill(fill.opacity(pressed ? 0.75 : 1))
             }
-            configuration.label
-                .font(font.weight(.medium))
-                .foregroundStyle(Color.white)
-                .padding(.horizontal, h).padding(.vertical, v)
-                .background(fill.opacity(configuration.isPressed ? 0.75 : 1),
-                            in: RoundedRectangle(cornerRadius: size == .regular ? 7 : 5, style: .continuous))
-                .opacity(isEnabled ? 1 : 0.4)
-                .contentShape(Rectangle())
+            .foregroundStyle(Color.white)
         }
+    }
+}
+
+/// The quieter partner of nannyProminent: same size and shape, a flat raised fill instead of amber.
+/// `destructive` colors the label for actions that take something away.
+struct NannySecondaryButtonStyle: ButtonStyle {
+    var destructive = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        NannyButtonLabel(label: configuration.label, isPressed: configuration.isPressed) { shape, pressed in
+            shape.fill(Color.nannyRaised(pressed ? 0.16 : 0.08))
+                .overlay(shape.strokeBorder(Color.nannyRaised(0.1), lineWidth: 0.5))
+        }
+        .foregroundStyle(destructive ? Color.red : Color.primary)
+    }
+}
+
+/// Padding, font and corner radius per control size, shared by the Nanny button styles.
+private struct NannyButtonLabel<Label: View, Background: View>: View {
+    let label: Label
+    let isPressed: Bool
+    @ViewBuilder let background: (RoundedRectangle, Bool) -> Background
+    @Environment(\.controlSize) private var size
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let (h, v, font): (CGFloat, CGFloat, Font) = switch size {
+        case .mini: (7, 2, .caption2)
+        case .small: (9, 3, .caption)
+        default: (12, 6, .callout)
+        }
+        let shape = RoundedRectangle(cornerRadius: size == .regular ? 7 : 5, style: .continuous)
+        label
+            .font(font.weight(.medium))
+            .lineLimit(1)
+            .padding(.horizontal, h).padding(.vertical, v)
+            .background(background(shape, isPressed))
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(Rectangle())
     }
 }
 
 extension ButtonStyle where Self == NannyProminentButtonStyle {
     static var nannyProminent: NannyProminentButtonStyle { NannyProminentButtonStyle() }
+}
+
+extension ButtonStyle where Self == NannySecondaryButtonStyle {
+    static var nannySecondary: NannySecondaryButtonStyle { NannySecondaryButtonStyle() }
+    static var nannyDestructive: NannySecondaryButtonStyle { NannySecondaryButtonStyle(destructive: true) }
 }
 
 /// A switch that stays amber when on, focused window or not; the system's goes grey.

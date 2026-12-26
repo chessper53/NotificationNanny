@@ -58,7 +58,7 @@ struct Preset: Codable, Identifiable, Equatable {
                   let r = try c.decodeIfPresent(Double.self, forKey: .bannerColorR),
                   let g = try c.decodeIfPresent(Double.self, forKey: .bannerColorG),
                   let b = try c.decodeIfPresent(Double.self, forKey: .bannerColorB) {
-            bannerTint = BannerTint(r: r, g: g, b: b)
+            bannerTint = BannerTint(r: r, g: g, b: b, strength: BannerTint.legacyStrength)
         } else {
             bannerTint = nil
         }

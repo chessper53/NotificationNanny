@@ -56,9 +56,8 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
         super.init()
         repositioner.bind(to: settings)
         if Bundle.main.bundleIdentifier != nil, ProcessInfo.processInfo.environment["NN_E2E_DIRECTORY"] == nil {
+            // Notifications are only for test notifications, which ask the first time one is sent.
             UNUserNotificationCenter.current().delegate = NotificationDisplayDelegate.shared
-            // Request once so test notifications can avoid the osascript fallback when allowed.
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
         Task { @MainActor [weak self] in self?.autoEnableLoginItemIfNeeded() }
         setupStatusItem()

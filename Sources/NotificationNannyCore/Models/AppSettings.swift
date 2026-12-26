@@ -37,13 +37,13 @@ package final class AppSettings: ObservableObject {
         static let customNotificationCenterTextTint = "customNotificationCenterTextTint"
         static let protectDesktopWidgets = "protectDesktopWidgets"
         static let followActiveScreen   = "followActiveScreen"
-        static let pauseDuringFocus     = "pauseDuringFocus"
         static let bannerScale          = "bannerScale"
         static let holdWhileAsleep      = "holdWhileAsleep"
         static let bannerColorR         = "bannerColorR"
         static let bannerColorG         = "bannerColorG"
         static let bannerColorB         = "bannerColorB"
         static let hasBannerColor       = "hasBannerColor"
+        static let bannerColorStrength  = "bannerColorStrength"
         static let bannerTextColorR     = "bannerTextColorR"
         static let bannerTextColorG     = "bannerTextColorG"
         static let bannerTextColorB     = "bannerTextColorB"
@@ -199,10 +199,6 @@ package final class AppSettings: ObservableObject {
         didSet { defaults.set(followActiveScreen, forKey: Key.followActiveScreen) }
     }
 
-    @Published package var pauseDuringFocus: Bool {
-        didSet { defaults.set(pauseDuringFocus, forKey: Key.pauseDuringFocus) }
-    }
-
     @Published package var holdWhileAsleep: Bool {
         didSet { defaults.set(holdWhileAsleep, forKey: Key.holdWhileAsleep) }
     }
@@ -234,6 +230,7 @@ package final class AppSettings: ObservableObject {
     @Published private var bannerColorG: Double { didSet { defaults.set(bannerColorG, forKey: Key.bannerColorG) } }
     @Published private var bannerColorB: Double { didSet { defaults.set(bannerColorB, forKey: Key.bannerColorB) } }
     @Published package private(set) var hasBannerColor: Bool { didSet { defaults.set(hasBannerColor, forKey: Key.hasBannerColor) } }
+    @Published private var bannerColorStrength: Double { didSet { defaults.set(bannerColorStrength, forKey: Key.bannerColorStrength) } }
 
     @Published private var bannerTextColorR: Double { didSet { defaults.set(bannerTextColorR, forKey: Key.bannerTextColorR) } }
     @Published private var bannerTextColorG: Double { didSet { defaults.set(bannerTextColorG, forKey: Key.bannerTextColorG) } }
@@ -254,23 +251,29 @@ package final class AppSettings: ObservableObject {
     }
 
     package var bannerColor: Color {
-        get { Color(red: bannerColorR, green: bannerColorG, blue: bannerColorB) }
+        get { BannerTint.color(r: bannerColorR, g: bannerColorG, b: bannerColorB) }
         set {
-            let c = NSColor(newValue).usingColorSpace(.sRGB) ?? .black
-            bannerColorR = Double(c.redComponent)
-            bannerColorG = Double(c.greenComponent)
-            bannerColorB = Double(c.blueComponent)
+            let t = BannerTint(newValue)
+            bannerColorR = t.r
+            bannerColorG = t.g
+            bannerColorB = t.b
             hasBannerColor = true
         }
     }
 
     package var bannerTint: BannerTint? {
-        get { hasBannerColor ? BannerTint(r: bannerColorR, g: bannerColorG, b: bannerColorB) : nil }
+        get {
+            hasBannerColor
+                ? BannerTint(r: bannerColorR, g: bannerColorG, b: bannerColorB, strength: bannerColorStrength)
+                : nil
+        }
         set {
             if let t = newValue {
-                bannerColorR = t.r; bannerColorG = t.g; bannerColorB = t.b; hasBannerColor = true
+                bannerColorR = t.r; bannerColorG = t.g; bannerColorB = t.b; bannerColorStrength = t.strength
+                hasBannerColor = true
             } else {
-                bannerColorR = 0; bannerColorG = 0; bannerColorB = 0; hasBannerColor = false
+                bannerColorR = 0; bannerColorG = 0; bannerColorB = 0; bannerColorStrength = 1
+                hasBannerColor = false
             }
         }
     }
@@ -315,9 +318,7 @@ package final class AppSettings: ObservableObject {
     }
 
     private func effectiveBannerColorImpl(groupTint: BannerTint?) -> Color {
-        if let tint = groupTint { return tint.color.opacity(0.55) }
-        if let tint = bannerTint { return tint.color.opacity(0.55) }
-        return .clear
+        (groupTint ?? bannerTint)?.background ?? .clear
     }
 
     @Published package var targetDisplayID: CGDirectDisplayID {
@@ -452,6 +453,8 @@ package final class AppSettings: ObservableObject {
             self.snoozedUntil = nil
         }
         self.pauseWhileStreaming    = (defaults.object(forKey: Key.pauseWhileStreaming) as? Bool) ?? false
+        // Pause during Focus is gone: it needed Full Disk Access to tell whether a Focus is on.
+        defaults.removeObject(forKey: "pauseDuringFocus")
         self.avoidNCPanel           = (defaults.object(forKey: Key.avoidNCPanel) as? Bool) ?? true
         self.customNotificationCenter = (defaults.object(forKey: Key.customNotificationCenter) as? Bool) ?? false
         self.customNotificationCenterWidgets = (defaults.object(forKey: Key.customNotificationCenterWidgets) as? Bool) ?? false
@@ -471,7 +474,6 @@ package final class AppSettings: ObservableObject {
         self.customNotificationCenterTextTint = Self.loadTint(Key.customNotificationCenterTextTint, from: defaults)
         self.protectDesktopWidgets = (defaults.object(forKey: Key.protectDesktopWidgets) as? Bool) ?? true
         self.followActiveScreen    = (defaults.object(forKey: Key.followActiveScreen) as? Bool) ?? false
-        self.pauseDuringFocus      = (defaults.object(forKey: Key.pauseDuringFocus) as? Bool) ?? false
         self.holdWhileAsleep       = (defaults.object(forKey: Key.holdWhileAsleep) as? Bool) ?? false
         self.redactBannerContent  = (defaults.object(forKey: Key.redactBannerContent) as? Bool) ?? false
         self.pruneOldNotifications = (defaults.object(forKey: Key.pruneOldNotifications) as? Bool) ?? false
@@ -482,7 +484,11 @@ package final class AppSettings: ObservableObject {
         self.bannerColorR = defaults.object(forKey: Key.bannerColorR) as? Double ?? 0.0
         self.bannerColorG = defaults.object(forKey: Key.bannerColorG) as? Double ?? 0.0
         self.bannerColorB = defaults.object(forKey: Key.bannerColorB) as? Double ?? 0.0
-        self.hasBannerColor = (defaults.object(forKey: Key.hasBannerColor) as? Bool) ?? false
+        let storedHasBannerColor = (defaults.object(forKey: Key.hasBannerColor) as? Bool) ?? false
+        self.hasBannerColor = storedHasBannerColor
+        // A color saved before strength existed keeps the look it had.
+        self.bannerColorStrength = defaults.object(forKey: Key.bannerColorStrength) as? Double
+            ?? (storedHasBannerColor ? BannerTint.legacyStrength : 1)
         self.bannerTextColorR = defaults.object(forKey: Key.bannerTextColorR) as? Double ?? 0.0
         self.bannerTextColorG = defaults.object(forKey: Key.bannerTextColorG) as? Double ?? 0.0
         self.bannerTextColorB = defaults.object(forKey: Key.bannerTextColorB) as? Double ?? 0.0
@@ -820,7 +826,6 @@ package final class AppSettings: ObservableObject {
         var customNotificationCenterTextTint: BannerTint?
         var protectDesktopWidgets: Bool?
         var followActiveScreen: Bool?
-        var pauseDuringFocus: Bool?
         var redactBannerContent: Bool?
         var newestBannerAtBottom: Bool?
         var appGroups: [AppGroup]
@@ -867,7 +872,6 @@ package final class AppSettings: ObservableObject {
             customNotificationCenterTextTint: customNotificationCenterTextTint,
             protectDesktopWidgets: protectDesktopWidgets,
             followActiveScreen: followActiveScreen,
-            pauseDuringFocus: pauseDuringFocus,
             redactBannerContent: redactBannerContent,
             newestBannerAtBottom: newestBannerAtBottom,
             appGroups: appGroups,
@@ -924,7 +928,9 @@ package final class AppSettings: ObservableObject {
         func bad(_ v: Double, _ range: ClosedRange<Double>) -> Bool { !v.isFinite || !range.contains(v) }
         let offsets = -10_000.0...10_000.0
         func badPlacement(_ p: ScreenPlacement) -> Bool { bad(p.xOffset, offsets) || bad(p.yOffset, offsets) }
-        func badTint(_ t: BannerTint?) -> Bool { t.map { [$0.r, $0.g, $0.b].contains { bad($0, 0...1) } } ?? false }
+        func badTint(_ t: BannerTint?) -> Bool {
+            t.map { [$0.r, $0.g, $0.b].contains { bad($0, BannerTint.componentRange) } || bad($0.strength, 0...1) } ?? false
+        }
         func badGroups(_ groups: [AppGroup]) -> String? {
             for g in groups {
                 if let s = g.bannerScale, bad(s, 0.5...2.5) { return "group banner size \(s)" }
@@ -987,7 +993,6 @@ package final class AppSettings: ObservableObject {
         customNotificationCenterTextTint = imported.customNotificationCenterTextTint
         protectDesktopWidgets = imported.protectDesktopWidgets ?? true
         followActiveScreen  = imported.followActiveScreen ?? false
-        pauseDuringFocus    = imported.pauseDuringFocus ?? false
         redactBannerContent = imported.redactBannerContent ?? false
         newestBannerAtBottom = imported.newestBannerAtBottom ?? false
         appGroups           = imported.appGroups

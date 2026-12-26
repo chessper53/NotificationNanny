@@ -136,7 +136,7 @@ class Smoke:
         values = {
             "isEnabled": True, "bannerScale": scale, "autoDismissSeconds": dismiss,
             "bannerAnimation": "Default", "holdWhileAsleep": False,
-            "pauseDuringFocus": False, "pauseWhileStreaming": False,
+            "pauseWhileStreaming": False,
             "followActiveScreen": False, "avoidNCPanel": True,
             "redactBannerContent": False, "customNotificationCenter": False,
             "placementsByDisplayID": json.dumps({s["uuid"]: {

@@ -8,9 +8,12 @@ package struct SettingsView: View {
     @EnvironmentObject var launchAtLogin: LaunchAtLogin
     @ObservedObject private var loc = LocalizationManager.shared
 
-    enum NavTab: Hashable { case position, presets, general, banner, notificationCenter, sounds, help, debug }
+    enum NavTab: Hashable { case position, presets, general, permissions, banner, notificationCenter, sounds, help, debug }
 
     @State private var activeTab: NavTab = .position
+    /// The exception group open in Position and Banner, nil for All apps; shared so switching
+    /// between the two keeps it.
+    @State private var groupScope: UUID?
     @State private var newerVersion: String? = nil
     @State private var isBannerDismissed = false
     @State private var permissionJustGranted = false
@@ -42,6 +45,9 @@ package struct SettingsView: View {
             .animation(.easeInOut(duration: 0.35), value: isBannerDismissed)
             // The colour panel belongs to a well on the tab being left.
             .onChange(of: activeTab) { ColorPanelPresenter.shared.close() }
+            .onChange(of: settings.appGroups) { _, groups in
+                if let id = groupScope, !groups.contains(where: { $0.id == id }) { groupScope = nil }
+            }
             .onDisappear { ColorPanelPresenter.shared.close() }
             .onChange(of: repositioner.hasAccessibilityPermission) { _, granted in
                 guard granted else { return }
@@ -62,6 +68,7 @@ package struct SettingsView: View {
                     // sidebarItem("Sounds",     systemImage: "speaker.wave.2",          tab: .sounds)
                     sidebarItem("Presets",    systemImage: "rectangle.stack",         tab: .presets)
                     sidebarItem("General",    systemImage: "gearshape",               tab: .general)
+                    sidebarItem("Permissions", systemImage: "lock.shield",            tab: .permissions)
                     Spacer()
                     sidebarItem("Diagnostics", systemImage: "stethoscope",            tab: .debug)
                     sidebarItem("Help",       systemImage: "questionmark.circle",     tab: .help)
@@ -133,12 +140,13 @@ package struct SettingsView: View {
                 ScrollView {
                     Group {
                         switch activeTab {
-                        case .position:   PositionTabView()
-                        case .banner:     BannerTabView()
+                        case .position:   PositionTabView(scope: $groupScope)
+                        case .banner:     BannerTabView(scope: $groupScope)
                         case .notificationCenter: NotificationCenterTabView()
                         case .sounds:     SoundsTabView()
                         case .presets:    PresetsTabView()
                         case .general:    GeneralTabView()
+                        case .permissions: PermissionsTabView()
                         case .help:       HelpTabView()
                         case .debug:      DebugTabView()
                         }
@@ -165,6 +173,7 @@ package struct SettingsView: View {
             if repositioner.hasAccessibilityPermission, !repositioner.isObserving {
                 repositioner.startObserving()
             }
+            Task { newerVersion = await UpdateChecker.fetchNewerVersion() }
         }
     }
 
@@ -208,6 +217,20 @@ package struct SettingsView: View {
                         .font(.caption2)
                         .foregroundStyle(Color.nannyMuted(0.65))
                         .fixedSize(horizontal: false, vertical: true)
+                    // The pane has moved across macOS versions; say where it is on this one.
+                    if let steps = ControlPermission.steps(for: ControlPermission.pane()) {
+                        Text(steps)
+                            .font(.caption2)
+                            .foregroundStyle(Color.nannyMuted(0.65))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if activeTab != .permissions {
+                        Button(loc.string("See all permissions")) { activeTab = .permissions }
+                            .buttonStyle(.plain)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(Color.nannyAccent)
+                            .padding(.top, 2)
+                    }
                 }
             }
             Spacer()

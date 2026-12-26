@@ -24,7 +24,6 @@ package protocol NotificationSettingsProviding: AnyObject {
     var customNotificationCenterTextTint: BannerTint? { get }
     var protectDesktopWidgets: Bool { get }
     var followActiveScreen: Bool { get }
-    var pauseDuringFocus: Bool { get }
     var holdWhileAsleep: Bool { get }
     var redactBannerContent: Bool { get }
     var pruneOldNotifications: Bool { get }

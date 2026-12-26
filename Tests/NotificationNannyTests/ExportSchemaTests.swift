@@ -87,7 +87,8 @@ struct ExportSchemaTests {
         let prio = try #require(s.appGroups.first { $0.name == "Prio" })
         #expect(prio.appNames == ["Microsoft Teams", "WhatsApp"])
         #expect(prio.bannerScale == 1.19)
-        #expect(prio.bannerTint == BannerTint(r: 1, g: 0, b: 0.79))
+        // Saved before strength existed: it keeps the look it had.
+        #expect(prio.bannerTint == BannerTint(r: 1, g: 0, b: 0.79, strength: BannerTint.legacyStrength))
         #expect(prio.bannerAnimation == nil)
         #expect(prio.placement.position == .topLeft && prio.placement.xOffset == 241.5)
         let outlook = try #require(s.appGroups.first { $0.name == "Outlook" })
@@ -108,7 +109,6 @@ struct ExportSchemaTests {
         s.autoDismissSeconds = 12
         s.targetDisplayID = 7
         s.protectDesktopWidgets = false
-        s.pauseDuringFocus = true
         s.followActiveScreen = true
         s.pauseWhileStreaming = true
         s.newestBannerAtBottom = true
@@ -122,7 +122,6 @@ struct ExportSchemaTests {
         #expect(restored.autoDismissSeconds == 12)
         #expect(restored.targetDisplayID == 7)
         #expect(restored.protectDesktopWidgets == false)
-        #expect(restored.pauseDuringFocus == true)
         #expect(restored.followActiveScreen == true)
         #expect(restored.pauseWhileStreaming == true)
         #expect(restored.newestBannerAtBottom == true)
@@ -144,12 +143,10 @@ struct ExportSchemaTests {
 
         let s = makeSettings()
         s.protectDesktopWidgets = false
-        s.pauseDuringFocus = true
         s.newestBannerAtBottom = true
         try s.importData(legacy)
 
         #expect(s.protectDesktopWidgets == true)
-        #expect(s.pauseDuringFocus == false)
         #expect(s.followActiveScreen == false)
         #expect(s.newestBannerAtBottom == false)
     }

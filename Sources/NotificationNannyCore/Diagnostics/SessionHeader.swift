@@ -29,7 +29,7 @@ enum SessionHeader {
         if !s.presets.isEmpty { parts.append("\(s.presets.count) presets") }
         let flags: [(Bool, String)] = [
             (s.redactBannerContent, "redact"), (s.newestBannerAtBottom, "newest at bottom"),
-            (s.followActiveScreen, "follow screen"), (s.pauseDuringFocus, "pause in Focus"),
+            (s.followActiveScreen, "follow screen"),
             (s.pauseWhileStreaming, "pause while sharing"), (s.holdWhileAsleep, "hold while asleep"),
             (!s.avoidNCPanel, "NC may move"), (s.customNotificationCenter, "custom NC"),
             (s.customNotificationCenter && s.customNotificationCenterWidgets, "NC widgets"),

@@ -108,7 +108,9 @@ struct NotificationCenterTabView: View {
             if !permission.isGranted {
                 VStack(alignment: .trailing, spacing: 6) {
                     Button(loc.string("Allow Screen Recording")) { permission.request() }
+                        .buttonStyle(.nannyProminent)
                     Button(loc.string("Open System Settings")) { permission.openSystemSettings() }
+                        .buttonStyle(.nannySecondary)
                 }
                 .controlSize(.small)
             }
@@ -190,11 +192,18 @@ struct NotificationCenterTabView: View {
                            },
                            onPick: {
                                settings.customNotificationCenterOwnBackground = true
-                               settings.customNotificationCenterTint = SettingsColors.tint(of: $0)
+                               settings.customNotificationCenterTint = SettingsColors.tint(
+                                   of: $0, strength: settings.customNotificationCenterTint?.strength ?? 1)
                            }) {
                 FollowChip(titleKey: "Same as banners", selected: !own) {
                     settings.customNotificationCenterOwnBackground = false
                 }
+            }
+            if own, let tint {
+                TintStrengthSlider(value: Binding(
+                    get: { settings.customNotificationCenterTint?.strength ?? tint.strength },
+                    set: { settings.customNotificationCenterTint?.strength = $0 }
+                ))
             }
             SettingsNote(!own ? "Same as your banners, and per app where your exception groups set one."
                          : tint == nil ? "No tint: the system's look." : "One tint for every row.")
@@ -248,13 +257,13 @@ struct NotificationCenterTabView: View {
 
     private var previewTint: Color {
         settings.customNotificationCenterOwnBackground
-            ? settings.customNotificationCenterTint?.color ?? .clear
-            : settings.hasBannerColor ? settings.bannerColor : .clear
+            ? settings.customNotificationCenterTint?.background ?? .clear
+            : settings.bannerTint?.background ?? .clear
     }
 
-    private var previewTextColor: Color {
-        (settings.customNotificationCenterOwnText ? settings.customNotificationCenterTextTint?.color
-            : settings.effectiveBannerTextColor) ?? .primary
+    private var previewTextColor: Color? {
+        settings.customNotificationCenterOwnText ? settings.customNotificationCenterTextTint?.color
+            : settings.effectiveBannerTextColor
     }
 
     // MARK: Extras

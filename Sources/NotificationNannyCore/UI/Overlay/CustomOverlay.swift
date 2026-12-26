@@ -151,6 +151,27 @@ enum BannerLook {
     static var lightLine: Double { value("LIGHT_LINE", 0.08) }
 }
 
+/// Text appearance that stays readable on a user's background color.
+enum TintContrast {
+    /// The glass's own brightness under a tint, roughly, per appearance.
+    private static func glass(_ scheme: ColorScheme) -> Double { scheme == .light ? 0.92 : 0.18 }
+
+    /// Light or dark text for `tint` over the glass, or nil when the glass still decides.
+    static func scheme(on tint: Color, over scheme: ColorScheme) -> ColorScheme? {
+        guard tint != .clear, let c = NSColor(tint).usingColorSpace(.sRGB), c.alphaComponent > 0 else { return nil }
+        let a = Double(c.alphaComponent), base = glass(scheme)
+        func linear(_ v: CGFloat) -> Double {
+            // Wide gamut components can leave 0...1; contrast only needs the visible brightness.
+            let mixed = a * min(max(Double(v), 0), 1) + (1 - a) * base
+            return mixed <= 0.04045 ? mixed / 12.92 : pow((mixed + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent)
+            + 0.0722 * linear(c.blueComponent)
+        // Black text wins once it has more contrast than white.
+        return luminance > 0.179 ? .light : .dark
+    }
+}
+
 @MainActor
 final class BannerAnimationController {
     var slideOutClosure: (() -> Void)?
@@ -172,6 +193,8 @@ struct CustomBannerView: View {
     let onAction: (String) -> Void
     let onDetails: () -> Void
     var menuSource: BannerMenuSource? = nil
+    /// The pointer entered or left the banner; see NotificationRepositioner.holdBanner.
+    var onHover: (Bool) -> Void = { _ in }
 
     @State private var animX: CGFloat
     @State private var animY: CGFloat
@@ -248,6 +271,7 @@ struct CustomBannerView: View {
             .activeHover { hovering in
                 withAnimation(.easeInOut(duration: 0.15)) { isHovered = hovering }
             }
+            .onChange(of: isHovered) { _, hovering in onHover(hovering) }
             .onDisappear { setCursorPushed(false) }
             .opacity(animOpacity)
             .scaleEffect(animScale)
@@ -352,7 +376,7 @@ struct BannerCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(LocalizationManager.shared.string("Options"))
+                .accessibilityLabel(content.expanded ? SystemStrings.hideDetails : SystemStrings.showDetails)
                 .offset(x: chevron.minX * scale, y: chevron.minY * scale)
                 if content.expanded {
                     let more = Expanded.moreFrame
@@ -482,11 +506,14 @@ struct BannerCard: View {
             if content.expanded { expandedButtons.fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background {
-            BannerGlass(shape: shape, cornerRadius: Metrics.cornerRadius * scale, scale: scale, tint: tint, edge: edge)
-        }
         .overlay(alignment: .topLeading) {
             if !content.actions.isEmpty { chrome }
+        }
+        // Default text follows the tint, not the system, so it stays readable on it.
+        .environment(\.colorScheme, textColor == nil
+                     ? TintContrast.scheme(on: tint, over: colorScheme) ?? colorScheme : colorScheme)
+        .background {
+            BannerGlass(shape: shape, cornerRadius: Metrics.cornerRadius * scale, scale: scale, tint: tint, edge: edge)
         }
         .contentShape(shape)
         .onTapGesture { onOpen() }
@@ -657,9 +684,10 @@ struct BannerGlass<S: InsettableShape>: View {
         ZStack {
             BannerBackground(cornerRadius: cornerRadius)
                 .opacity(isLight ? BannerLook.lightGlassOpacity : 1)
-            // A user tint replaces the brightness wash instead of adding a second layer.
+            // A user tint replaces the brightness wash instead of adding a second layer, and
+            // shows at its own strength: at full strength exactly the color picked.
             if tint != .clear {
-                tint.opacity(0.45)
+                tint
             } else if BannerBackground.isGlass {
                 Color.white.opacity(isLight ? BannerLook.lightWash : CustomBannerView.Metrics.wash)
                 // Additive blending brightens the glass without dimming the backdrop.
@@ -752,6 +780,15 @@ struct BannerMenuSource {
 final class MenuAnchor {
     weak var view: NSView?
     private var handlers: [() -> Void] = []
+    /// A banner menu is open; the pointer is on the menu, not off the banner.
+    static private(set) var isOpen = false
+
+    /// NSMenu.popUp returns once the menu closes, after any chosen item has run.
+    private static func track(_ menu: NSMenu, at point: NSPoint, in view: NSView) {
+        isOpen = true
+        defer { isOpen = false }
+        menu.popUp(positioning: nil, at: point, in: view)
+    }
 
     func popUp(_ actions: [String], _ onAction: @escaping (String) -> Void) {
         guard let view else { return }
@@ -763,7 +800,7 @@ final class MenuAnchor {
             item.tag = i
             menu.addItem(item)
         }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 4 : -4), in: view)
+        Self.track(menu, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 4 : -4), in: view)
     }
 
     /// Show native menu items, headings, and separators at the anchor or secondary click position.
@@ -787,8 +824,7 @@ final class MenuAnchor {
                 menu.addItem(entry)
             }
         }
-        let at = point ?? NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 4 : -4)
-        menu.popUp(positioning: nil, at: at, in: view)
+        Self.track(menu, at: point ?? NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 4 : -4), in: view)
     }
 
     @objc private func choose(_ item: NSMenuItem) {
@@ -812,6 +848,9 @@ enum SystemStrings {
     private static let bundle = Bundle(path: "/System/Library/CoreServices/NotificationCenter.app")
     static let options = bundle?.localizedString(forKey: "Options", value: "Options", table: "Localizable") ?? "Options"
     static let showLess = bundle?.localizedString(forKey: "Show less", value: "Show less", table: "Localizable") ?? "Show less"
+    /// The chevron's names on a real banner, which VoiceOver reads there.
+    static let showDetails = bundle?.localizedString(forKey: "Show Details", value: "Show Details", table: "Localizable") ?? "Show Details"
+    static let hideDetails = bundle?.localizedString(forKey: "Hide Details", value: "Hide Details", table: "Localizable") ?? "Hide Details"
 }
 
 /// Use Liquid Glass from macOS 26 and HUD material before it.
@@ -907,6 +946,7 @@ final class CustomBannerManager {
         onAction: @escaping (String) -> Void = { _ in },
         onDetails: @escaping () -> Void = {},
         menuSource: BannerMenuSource? = nil,
+        onHover: @escaping (Bool) -> Void = { _ in },
         key: CFHashCode
     ) {
         dismiss(key: key)
@@ -925,6 +965,7 @@ final class CustomBannerManager {
             controller: controller, onDismiss: onDismissAction, onOpen: onOpenAction,
             onAction: onAction, onDetails: onDetails)
         bannerView.menuSource = menuSource
+        bannerView.onHover = onHover
         let hosting = BannerHostingView(rootView: bannerView)
         if let menuSource {
             let anchor = MenuAnchor()

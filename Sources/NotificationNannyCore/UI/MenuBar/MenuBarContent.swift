@@ -41,6 +41,7 @@ package struct MenuBarContent: View {
             if repositioner.hasAccessibilityPermission, !repositioner.isObserving {
                 repositioner.startObserving()
             }
+            Task { newerVersion = await UpdateChecker.fetchNewerVersion() }
         }
     }
 

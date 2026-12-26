@@ -25,7 +25,7 @@ struct BackupCompletenessTests {
         sourceDefaults.set("SCREEN-UUID-B", forKey: "targetDisplayUUID")
         s.autoDismissSeconds = 7
         s.bannerScale = 1.3
-        s.bannerTint = BannerTint(r: 0.2, g: 0.4, b: 0.6)
+        s.bannerTint = BannerTint(r: 0.2, g: 0.4, b: 0.6, strength: 0.7)
         s.bannerTextTint = BannerTint(r: 0.9, g: 0.8, b: 0.1)
         s.bannerAnimation = .bounce
         s.holdWhileAsleep = true
@@ -47,7 +47,6 @@ struct BackupCompletenessTests {
         s.customNotificationCenterTextTint = BannerTint(r: 0.7, g: 0.7, b: 0.7)
         s.protectDesktopWidgets = false
         s.followActiveScreen = true
-        s.pauseDuringFocus = true
         s.redactBannerContent = true
         s.newestBannerAtBottom = true
         s.allAppsSound = "Glass"
@@ -165,7 +164,8 @@ struct BackupValidationTests {
         let s = make(); s.bannerScale = 1.3; s.redactBannerContent = true
         for bad in [backup(scale: "0"), backup(scale: "-1"), backup(scale: "40"),
                     backup(", \"customNotificationCenterScale\": 5"), backup(", \"allAppsSoundVolume\": 3"),
-                    backup(", \"bannerTint\": {\"r\": 2, \"g\": 0, \"b\": 0}")] {
+                    backup(", \"bannerTint\": {\"r\": 5, \"g\": 0, \"b\": 0}"),
+                    backup(", \"bannerTint\": {\"r\": 1, \"g\": 0, \"b\": 0, \"strength\": 3}")] {
             #expect(throws: (any Error).self) { try s.importData(bad) }
         }
         #expect(s.bannerScale == 1.3)
@@ -190,7 +190,7 @@ struct ResetAllSettingsTests {
         let s = make()
         s.bannerScale = 1.4; s.customNotificationCenter = true; s.customNotificationCenterWidgets = true
         s.customNotificationCenterCover = true
-        s.pauseDuringFocus = true; s.pauseWhileStreaming = true; s.protectDesktopWidgets = false
+        s.pauseWhileStreaming = true; s.protectDesktopWidgets = false
         s.followActiveScreen = true; s.hideMenuBarIcon = true; s.redactBannerContent = true
         s.bannerTint = BannerTint(r: 1, g: 0, b: 0); s.saveCurrentAsPreset(name: "Desk")
         _ = s.addGroup(name: "Work")

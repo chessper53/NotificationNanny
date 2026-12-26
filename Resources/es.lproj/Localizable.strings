@@ -14,6 +14,8 @@
 /* Permission / update banners */
 "Accessibility access granted" = "Acceso de accesibilidad concedido";
 "Accessibility access required" = "Se requiere acceso de accesibilidad";
+"In System Settings, open Privacy & Security, then Device Control and Data Access, and turn on NotificationNanny." = "En Ajustes del Sistema, abre «Privacidad y seguridad», luego «Control de dispositivos y acceso a datos», y activa NotificationNanny.";
+"In System Settings, open Privacy & Security, then \"System & App Protection Override\". Click +, choose NotificationNanny and allow it." = "En Ajustes del Sistema, abre «Privacidad y seguridad», luego \"System & App Protection Override\". Haz clic en +, elige NotificationNanny y permítela.";
 "NotificationNanny needs this to reposition and intercept notification banners." = "NotificationNanny lo necesita para reposicionar e interceptar los banners de notificación.";
 "Grant Access" = "Conceder acceso";
 "Update Now" = "Actualizar ahora";
@@ -105,7 +107,6 @@
 "s" = "s";
 "Pausing" = "Pausa";
 "Pause while screen sharing" = "Pausar durante la compartición de pantalla";
-"Pause during Focus / Do Not Disturb" = "Pausar durante Enfoque / No molestar";
 "Blur banner text (privacy)" = "Difuminar el texto del banner (privacidad)";
 "Placement & safety" = "Ubicación y seguridad";
 "Send to the screen with the cursor" = "Enviar a la pantalla donde está el cursor";
@@ -203,7 +204,6 @@
 "Screen Recording isn't allowed yet" = "La grabación de pantalla aún no está permitida";
 "Allow NotificationNanny in System Settings. If you just did, quit and reopen NotificationNanny: macOS only applies it after a restart." = "Permite NotificationNanny en Ajustes del Sistema. Si acabas de hacerlo, cierra y vuelve a abrir NotificationNanny: macOS solo lo aplica tras reiniciarlo.";
 "Open System Settings" = "Abrir Ajustes del Sistema";
-"Options" = "Opciones";
 "Look" = "Aspecto";
 "Rows look like your banners: their colour, text colour and privacy blur come from the Banner tab and your exceptions." = "Las filas se ven como tus avisos: su color, el color del texto y el desenfoque vienen de la pestaña Aviso y de tus excepciones.";
 "Size" = "Tamaño";
@@ -237,7 +237,9 @@
 "New exception group" = "Nuevo grupo de excepción";
 "Delete exception group" = "Eliminar grupo de excepción";
 "This exception group's own place, on the screen picked above. Default is the screen All apps use." = "El lugar propio de este grupo de excepción, en la pantalla elegida arriba. Predeterminado es la pantalla que usan todas las apps.";
-"Apps in an exception group use its settings below instead of All apps'. An app is in one exception group at most." = "Las apps de un grupo de excepción usan sus ajustes de abajo en lugar de los de todas las apps. Una app está como mucho en un grupo de excepción.";
+"Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most." = "Las apps de un grupo de excepción usan sus ajustes de abajo en lugar de los de todas las apps, y su propio lugar en la pestaña Posición. Una app está como mucho en un grupo de excepción.";
+"No apps in this exception group yet. Add them on the Banner tab." = "Aún no hay apps en este grupo de excepción. Añádelas en la pestaña Banner.";
+"Strength" = "Intensidad";
 "Want different settings for some apps? Make an exception group of them, and pick what's different." = "¿Ajustes distintos para algunas apps? Ponlas en un grupo de excepción y elige qué cambia.";
 "Every app outside an exception group shows its banners here." = "Toda app fuera de un grupo de excepción muestra sus avisos aquí.";
 
@@ -263,7 +265,6 @@
 "Each app's own sound, as macOS plays it" = "El sonido propio de cada app, como lo reproduce macOS";
 "Pick a sound for all apps" = "Elige un sonido para todas las apps";
 "Pick a sound for this sound group" = "Elige un sonido para este grupo de sonidos";
-"Pause during Focus needs Full Disk Access. Without it, NotificationNanny can't tell when a Focus is on, so it never pauses. After allowing it, quit and reopen NotificationNanny." = "Pausar durante un modo de concentración requiere acceso total al disco. Sin él, NotificationNanny no sabe cuándo hay uno activo y nunca se pausa. Después de permitirlo, cierra y vuelve a abrir NotificationNanny.";
 "Import failed" = "No se pudo importar";
 "Export failed" = "No se pudo exportar";
 "This file isn't a NotificationNanny backup." = "Este archivo no es una copia de seguridad de NotificationNanny.";
@@ -277,3 +278,35 @@
 "Hide the native panel completely" = "Ocultar por completo el panel nativo";
 "Turn this on if the native Notification Center briefly flashes before yours appears. NotificationNanny then covers that spot with a picture of your screen while it opens, which needs Screen Recording." = "Actívalo si el Centro de notificaciones nativo aparece un instante antes que el tuyo. NotificationNanny cubrirá ese lugar con una imagen de tu pantalla mientras se abre, lo que requiere la grabación de pantalla.";
 "Allow Screen Recording" = "Permitir grabación de pantalla";
+
+/* Permissions tab */
+"Permissions" = "Permisos";
+"What NotificationNanny may use on this Mac, and what for. It asks only when a feature you turn on needs it." = "Lo que NotificationNanny puede usar en este Mac y para qué. Solo lo pide cuando una función que activas lo necesita.";
+"Accessibility" = "Accesibilidad";
+"Device Control and Data Access" = "Control de dispositivos y acceso a datos";
+"Screen Recording" = "Grabación de pantalla";
+"Login item" = "Ítem de inicio";
+"Allowed" = "Permitido";
+"Not allowed" = "No permitido";
+"Not needed with your settings" = "No hace falta con tus ajustes";
+"Not asked yet" = "Aún no se ha pedido";
+"On" = "Activado";
+"Off" = "Desactivado";
+"Reads the banners Notification Center shows and moves them. Without it, NotificationNanny can't do anything." = "Lee los banners del Centro de notificaciones y los mueve. Sin esto, NotificationNanny no puede hacer nada.";
+"Only for NotificationNanny's Notification Center: to show widgets, and to cover the native panel while it opens. The pictures stay in memory and are never saved." = "Solo para el Centro de notificaciones de NotificationNanny: para mostrar widgets y tapar el panel nativo mientras se abre. Las imágenes se quedan en memoria y nunca se guardan.";
+"Never asked for: Full Disk Access, Photos, Contacts, Calendars, Camera, Microphone or Location." = "Nunca se pide: Acceso total al disco, Fotos, Contactos, Calendarios, Cámara, Micrófono o Localización.";
+"Basic functionality" = "Funciones básicas";
+"Without this, NotificationNanny can't read, move or restyle any banner." = "Sin esto, NotificationNanny no puede leer, mover ni cambiar ningún banner.";
+"Only for certain features" = "Solo para ciertas funciones";
+"macOS asks only when you turn on the feature that uses it. Everything else works without them." = "macOS solo lo pide cuando activas la función que lo usa. Todo lo demás funciona sin ellos.";
+"For:" = "Para:";
+"See all permissions" = "Ver todos los permisos";
+"Remove Access" = "Quitar acceso";
+"Ask Now" = "Pedir ahora";
+"Remove this permission?" = "¿Quitar este permiso?";
+"NotificationNanny stops moving and restyling banners until you allow it again." = "NotificationNanny deja de mover y cambiar los banners hasta que lo vuelvas a permitir.";
+"Allowing it again takes a few steps in System Settings." = "Volver a permitirlo lleva unos pasos en Ajustes del Sistema.";
+"Widgets and the cover over the native panel stop working. macOS may apply it only after NotificationNanny restarts." = "Los widgets y la tapa sobre el panel nativo dejan de funcionar. Puede que macOS lo aplique solo cuando NotificationNanny se reinicie.";
+"Couldn't remove it. Turn it off in System Settings instead." = "No se pudo quitar. Desactívalo en Ajustes del Sistema.";
+"Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off." = "Solo para «Enviar notificación de prueba». Sin esto, las notificaciones de prueba llegan desde Editor de Scripts. macOS solo deja desactivarlas en Ajustes del Sistema.";
+"Opens NotificationNanny when you log in. macOS lists it under Login Items." = "Abre NotificationNanny al iniciar sesión. macOS lo muestra en «Ítems de inicio».";
