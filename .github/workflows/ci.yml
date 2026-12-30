@@ -54,9 +54,9 @@ jobs:
       matrix:
         include:
           - name: settings and backup
-            filter: 'NotificationNannyTests\.(AppGroupTests|AppSettingsPersistenceTests|AppSettingsTests|ApplyReportTests|BackupCompletenessTests|BackupKnownAppsTests|BackupValidationTests|BannerTintStrengthTests|E2ESettingsTests|ExportSchemaTests|PresetTests|ResetAllSettingsTests|SettingsSnapshotTests|SnoozeTests|SoundGroupTests|TintMigrationTests)'
+            filter: 'NotificationNannyTests\.(AppGroupTests|AppSettingsPersistenceTests|AppSettingsTests|ApplyReportTests|BackupCompletenessTests|BackupKnownAppsTests|BackupValidationTests|BannerTintStrengthTests|E2ESettingsTests|ExportSchemaTests|KeywordGroupSettingsTests|PresetTests|ResetAllSettingsTests|SettingsSnapshotTests|SnoozeTests|SoundGroupTests|TintMigrationTests)'
           - name: banners and placement
-            filter: 'NotificationNannyTests\.(BannerAnchoringTests|BannerDecisionTests|BannerDismissTimersTests|BannerOverlayHeightTests|BannerPileGeometryTests|BannerTextSplitTests|CalendarDayViewTests|NotificationPositionGeometryTests|NotificationPositionTests|ParkedWindowHomeTests|PileOrderTests|RecentDisplayEventTests|ScreenPlacementTests)'
+            filter: 'NotificationNannyTests\.(BannerAnchoringTests|BannerDecisionTests|BannerDismissTimersTests|BannerOverlayHeightTests|BannerPileGeometryTests|BannerTextSplitTests|CalendarDayViewTests|GroupMatcherTests|NotificationPositionGeometryTests|NotificationPositionTests|ParkedWindowHomeTests|PileOrderTests|RecentDisplayEventTests|ScreenPlacementTests)'
           - name: Notification Center panel and widgets
             filter: 'NotificationNannyTests\.(ClockClickQueueTests|ClockHitAreaTests|NCActionNamesTests|NCHistoryPruningTests|NCMenuFilterTests|NCMenuTickTests|NCPanelModelTests|NCPanelOffsetTests|NCWidgetCacheTests|NCWidgetCapturePolicyTests|NCWidgetPlacementTests|NCWidgetWalkPolicyTests|WidgetBlankTests|WidgetCropTests)'
           - name: diagnostics and system
