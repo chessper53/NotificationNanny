@@ -310,3 +310,30 @@
 "Couldn't remove it. Turn it off in System Settings instead." = "取り消せませんでした。代わりにシステム設定でオフにしてください。";
 "Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off." = "「テスト通知を送信」でのみ使います。これがないと、テスト通知はスクリプトエディタから届きます。macOS ではシステム設定でのみオフにできます。";
 "Opens NotificationNanny when you log in. macOS lists it under Login Items." = "ログイン時に NotificationNanny を開きます。macOS では「ログイン項目」に表示されます。";
+
+/* Self check */
+"NotificationNanny check" = "NotificationNanny のチェック";
+"macOS was updated. This checks that your banners still work." = "macOS がアップデートされました。バナーが引き続き動作するかを確認しています。";
+"This checks that your banners still work." = "バナーが引き続き動作するかを確認しています。";
+"NotificationNanny may not work on macOS %@" = "NotificationNanny が macOS %@ で動作しない可能性があります";
+"Run Check Again" = "もう一度チェック";
+"Report a Bug…" = "バグを報告…";
+"Checking…" = "チェック中…";
+"Self check" = "セルフチェック";
+"Run Self Check" = "セルフチェックを実行";
+"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update." = "テスト通知を1件送信し、NotificationNanny がそれを検出して読み取り、所定の位置に配置できるかを確認します。macOS のアップデート後には自動でも実行されます。";
+"Not run yet" = "まだ実行されていません";
+"Passed on macOS %@" = "macOS %@ で合格";
+"Failed on macOS %@" = "macOS %@ で失敗";
+"Inconclusive on macOS %@" = "macOS %@ では判定できませんでした";
+"NotificationNanny saw, read and placed the test banner." = "NotificationNanny はテストバナーを検出し、読み取り、配置しました。";
+"NotificationNanny didn't find the test banner. If a Focus is on, turn it off and run the check again." = "NotificationNanny はテストバナーを見つけられませんでした。集中モードがオンの場合は、オフにしてからもう一度チェックしてください。";
+"NotificationNanny found the test banner but couldn't read it." = "NotificationNanny はテストバナーを見つけましたが、読み取れませんでした。";
+"NotificationNanny read the test banner but couldn't show its own banner for it." = "NotificationNanny はテストバナーを読み取りましたが、独自のバナーを表示できませんでした。";
+"NotificationNanny read the test banner but couldn't move it to its place." = "NotificationNanny はテストバナーを読み取りましたが、所定の位置に移動できませんでした。";
+"The test banner didn't appear. Notifications may be off for NotificationNanny." = "テストバナーが表示されませんでした。NotificationNanny の通知がオフになっている可能性があります。";
+"Notification Center was open during the check. Close it and run the check again." = "チェック中に通知センターが開いていました。閉じてからもう一度チェックしてください。";
+"Turn NotificationNanny on to run the check." = "チェックを実行するには NotificationNanny をオンにしてください。";
+"Resume NotificationNanny to run the check." = "チェックを実行するには NotificationNanny を再開してください。";
+"Allow Accessibility to run the check." = "チェックを実行するにはアクセシビリティへのアクセスを許可してください。";
+"Unlock the screen to run the check." = "チェックを実行するには画面のロックを解除してください。";

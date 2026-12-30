@@ -310,3 +310,30 @@
 "Couldn't remove it. Turn it off in System Settings instead." = "No se pudo quitar. Desactívalo en Ajustes del Sistema.";
 "Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off." = "Solo para «Enviar notificación de prueba». Sin esto, las notificaciones de prueba llegan desde Editor de Scripts. macOS solo deja desactivarlas en Ajustes del Sistema.";
 "Opens NotificationNanny when you log in. macOS lists it under Login Items." = "Abre NotificationNanny al iniciar sesión. macOS lo muestra en «Ítems de inicio».";
+
+/* Self check */
+"NotificationNanny check" = "Comprobación de NotificationNanny";
+"macOS was updated. This checks that your banners still work." = "macOS se ha actualizado. Esto comprueba que tus banners siguen funcionando.";
+"This checks that your banners still work." = "Esto comprueba que tus banners siguen funcionando.";
+"NotificationNanny may not work on macOS %@" = "Puede que NotificationNanny no funcione en macOS %@";
+"Run Check Again" = "Volver a comprobar";
+"Report a Bug…" = "Informar de un error…";
+"Checking…" = "Comprobando…";
+"Self check" = "Autocomprobación";
+"Run Self Check" = "Ejecutar autocomprobación";
+"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update." = "Envía una notificación de prueba y comprueba que NotificationNanny la detecta, la lee y la coloca en su sitio. También se ejecuta sola después de una actualización de macOS.";
+"Not run yet" = "Aún no se ha ejecutado";
+"Passed on macOS %@" = "Superada en macOS %@";
+"Failed on macOS %@" = "Fallida en macOS %@";
+"Inconclusive on macOS %@" = "Sin resultado claro en macOS %@";
+"NotificationNanny saw, read and placed the test banner." = "NotificationNanny detectó, leyó y colocó el banner de prueba.";
+"NotificationNanny didn't find the test banner. If a Focus is on, turn it off and run the check again." = "NotificationNanny no encontró el banner de prueba. Si hay un modo de concentración activado, desactívalo y vuelve a comprobar.";
+"NotificationNanny found the test banner but couldn't read it." = "NotificationNanny encontró el banner de prueba, pero no pudo leerlo.";
+"NotificationNanny read the test banner but couldn't show its own banner for it." = "NotificationNanny leyó el banner de prueba, pero no pudo mostrar su propio banner.";
+"NotificationNanny read the test banner but couldn't move it to its place." = "NotificationNanny leyó el banner de prueba, pero no pudo colocarlo en su sitio.";
+"The test banner didn't appear. Notifications may be off for NotificationNanny." = "El banner de prueba no apareció. Puede que las notificaciones estén desactivadas para NotificationNanny.";
+"Notification Center was open during the check. Close it and run the check again." = "El Centro de notificaciones estaba abierto durante la comprobación. Ciérralo y vuelve a comprobar.";
+"Turn NotificationNanny on to run the check." = "Activa NotificationNanny para ejecutar la comprobación.";
+"Resume NotificationNanny to run the check." = "Reanuda NotificationNanny para ejecutar la comprobación.";
+"Allow Accessibility to run the check." = "Permite el acceso de Accesibilidad para ejecutar la comprobación.";
+"Unlock the screen to run the check." = "Desbloquea la pantalla para ejecutar la comprobación.";

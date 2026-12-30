@@ -310,3 +310,30 @@
 "Couldn't remove it. Turn it off in System Settings instead." = "Couldn't remove it. Turn it off in System Settings instead.";
 "Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off." = "Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off.";
 "Opens NotificationNanny when you log in. macOS lists it under Login Items." = "Opens NotificationNanny when you log in. macOS lists it under Login Items.";
+
+/* Self check */
+"NotificationNanny check" = "NotificationNanny check";
+"macOS was updated. This checks that your banners still work." = "macOS was updated. This checks that your banners still work.";
+"This checks that your banners still work." = "This checks that your banners still work.";
+"NotificationNanny may not work on macOS %@" = "NotificationNanny may not work on macOS %@";
+"Run Check Again" = "Run Check Again";
+"Report a Bug…" = "Report a Bug…";
+"Checking…" = "Checking…";
+"Self check" = "Self check";
+"Run Self Check" = "Run Self Check";
+"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update." = "Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update.";
+"Not run yet" = "Not run yet";
+"Passed on macOS %@" = "Passed on macOS %@";
+"Failed on macOS %@" = "Failed on macOS %@";
+"Inconclusive on macOS %@" = "Inconclusive on macOS %@";
+"NotificationNanny saw, read and placed the test banner." = "NotificationNanny saw, read and placed the test banner.";
+"NotificationNanny didn't find the test banner. If a Focus is on, turn it off and run the check again." = "NotificationNanny didn't find the test banner. If a Focus is on, turn it off and run the check again.";
+"NotificationNanny found the test banner but couldn't read it." = "NotificationNanny found the test banner but couldn't read it.";
+"NotificationNanny read the test banner but couldn't show its own banner for it." = "NotificationNanny read the test banner but couldn't show its own banner for it.";
+"NotificationNanny read the test banner but couldn't move it to its place." = "NotificationNanny read the test banner but couldn't move it to its place.";
+"The test banner didn't appear. Notifications may be off for NotificationNanny." = "The test banner didn't appear. Notifications may be off for NotificationNanny.";
+"Notification Center was open during the check. Close it and run the check again." = "Notification Center was open during the check. Close it and run the check again.";
+"Turn NotificationNanny on to run the check." = "Turn NotificationNanny on to run the check.";
+"Resume NotificationNanny to run the check." = "Resume NotificationNanny to run the check.";
+"Allow Accessibility to run the check." = "Allow Accessibility to run the check.";
+"Unlock the screen to run the check." = "Unlock the screen to run the check.";

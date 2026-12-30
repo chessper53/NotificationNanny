@@ -310,3 +310,30 @@
 "Couldn't remove it. Turn it off in System Settings instead." = "Intrekken lukte niet. Schakel het in plaats daarvan uit in Systeeminstellingen.";
 "Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off." = "Alleen voor 'Verstuur testmelding'. Zonder dit komen testmeldingen van Scripteditor. macOS laat ze alleen in Systeeminstellingen uitschakelen.";
 "Opens NotificationNanny when you log in. macOS lists it under Login Items." = "Opent NotificationNanny als je inlogt. macOS toont het bij 'Inlogonderdelen'.";
+
+/* Self check */
+"NotificationNanny check" = "NotificationNanny-controle";
+"macOS was updated. This checks that your banners still work." = "macOS is bijgewerkt. Hiermee wordt gecontroleerd of je banners nog werken.";
+"This checks that your banners still work." = "Hiermee wordt gecontroleerd of je banners nog werken.";
+"NotificationNanny may not work on macOS %@" = "NotificationNanny werkt mogelijk niet op macOS %@";
+"Run Check Again" = "Controleer opnieuw";
+"Report a Bug…" = "Meld een bug…";
+"Checking…" = "Bezig met controleren…";
+"Self check" = "Zelftest";
+"Run Self Check" = "Voer zelftest uit";
+"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update." = "Verstuurt één testmelding en controleert of NotificationNanny die ziet, leest en op zijn plek zet. Wordt na een macOS-update ook vanzelf uitgevoerd.";
+"Not run yet" = "Nog niet uitgevoerd";
+"Passed on macOS %@" = "Geslaagd op macOS %@";
+"Failed on macOS %@" = "Mislukt op macOS %@";
+"Inconclusive on macOS %@" = "Geen duidelijke uitkomst op macOS %@";
+"NotificationNanny saw, read and placed the test banner." = "NotificationNanny heeft de testbanner gezien, gelezen en geplaatst.";
+"NotificationNanny didn't find the test banner. If a Focus is on, turn it off and run the check again." = "NotificationNanny heeft de testbanner niet gevonden. Staat er een focus aan, zet die dan uit en controleer opnieuw.";
+"NotificationNanny found the test banner but couldn't read it." = "NotificationNanny heeft de testbanner gevonden, maar kon hem niet lezen.";
+"NotificationNanny read the test banner but couldn't show its own banner for it." = "NotificationNanny heeft de testbanner gelezen, maar kon er geen eigen banner voor tonen.";
+"NotificationNanny read the test banner but couldn't move it to its place." = "NotificationNanny heeft de testbanner gelezen, maar kon hem niet op zijn plek zetten.";
+"The test banner didn't appear. Notifications may be off for NotificationNanny." = "De testbanner verscheen niet. Meldingen staan mogelijk uit voor NotificationNanny.";
+"Notification Center was open during the check. Close it and run the check again." = "Berichtencentrum was open tijdens de controle. Sluit het en controleer opnieuw.";
+"Turn NotificationNanny on to run the check." = "Zet NotificationNanny aan om de controle uit te voeren.";
+"Resume NotificationNanny to run the check." = "Hervat NotificationNanny om de controle uit te voeren.";
+"Allow Accessibility to run the check." = "Sta toegang tot Toegankelijkheid toe om de controle uit te voeren.";
+"Unlock the screen to run the check." = "Ontgrendel het scherm om de controle uit te voeren.";
