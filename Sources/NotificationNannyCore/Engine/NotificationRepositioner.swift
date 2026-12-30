@@ -14,7 +14,7 @@ func nnTiming(_ what: String, _ ms: Double) {
 }
 
 @MainActor
-private final class Debouncer {
+final class Debouncer {
     private var pending: DispatchWorkItem?
 
     func schedule(delay: TimeInterval, action: @escaping () -> Void) {
@@ -32,9 +32,9 @@ package final class NotificationRepositioner: ObservableObject {
 
     private let permissionMonitor = AccessibilityPermissionMonitor()
     let resolver = AppNameResolver()
-    private var settings: (any NotificationSettingsProviding)?
+    var settings: (any NotificationSettingsProviding)?
     private var cancellables = Set<AnyCancellable>()
-    private let logger: NannyLogger
+    let logger: NannyLogger
 
     private let axController = AXObserverController()
 
@@ -85,7 +85,7 @@ package final class NotificationRepositioner: ObservableObject {
         guard let settings else { return false }
         return settings.customNotificationCenter && settings.isActive
     }
-    private var ncApp: AXUIElement? { axController.ncApp }
+    var ncApp: AXUIElement? { axController.ncApp }
     private var ncPid: pid_t { axController.ncPid }
 
     package init(logger: NannyLogger? = nil) {
@@ -230,7 +230,7 @@ package final class NotificationRepositioner: ObservableObject {
         }
     }
 
-    private func checkObserverAttachment(reason: String) {
+    func checkObserverAttachment(reason: String) {
         guard hasAccessibilityPermission else { return }
         let live = axController.currentProcessPid
         guard live > 0, live != axController.ncPid else { return }
@@ -428,7 +428,7 @@ package final class NotificationRepositioner: ObservableObject {
     private static let burstDelays: [Double] = [0.03, 0.06, 0.1, 0.2, 0.4, 0.8, 1.5, 2.5]
 
     /// Retry placement while macOS lays out asynchronously; each burst cancels the previous one.
-    private func burstReposition() {
+    func burstReposition() {
         if let settings, !settings.isActive {
             customBannerManager.dismissAll()
             overlayContent.removeAll()
@@ -681,7 +681,7 @@ package final class NotificationRepositioner: ObservableObject {
     private static let maxBannerHeight: CGFloat = 600
     private static let bannerInsetFromTopRight = CGPoint(x: 14, y: 14)
     private static let stackGap: CGFloat = 8
-    private static let parkPoint = CGPoint(x: -9999, y: 0)
+    static let parkPoint = CGPoint(x: -9999, y: 0)
     private var generation: [CFHashCode: Int] = [:]
     private var lastSelfSetPositions: [CFHashCode: CGPoint] = [:]
     private var lastRepositionAt: [CFHashCode: Date] = [:]
@@ -720,144 +720,17 @@ package final class NotificationRepositioner: ObservableObject {
     private var testBannerWindow: AXUIElement? = nil
     private var pendingTestTitle: String? = nil
 
-    private let customBannerManager = CustomBannerManager()
+    let customBannerManager = CustomBannerManager()
 
-    private var isDisplaySleeping = false
-    private var pendingWakeWindows: [AXUIElement] = []
-    private var lastWakeAt: Date?
-    private var lastScreenChangeAt: Date?
+    var isDisplaySleeping = false
+    var pendingWakeWindows: [AXUIElement] = []
+    var lastWakeAt: Date?
+    var lastScreenChangeAt: Date?
 
-    private func registerSleepWakeObservers() {
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.screensDidSleepNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleDisplaySleep() } }
+    let screenParamsDebouncer = Debouncer()
 
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.screensDidWakeNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleDisplayWake() } }
-
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleSystemWake() } }
-
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleScreenParametersChange() } }
-    }
-
-    private let screenParamsDebouncer = Debouncer()
-
-    private func handleScreenParametersChange() {
-        lastScreenChangeAt = Date()
-        logger.log("Screen configuration changed — re-evaluating banner positions", tag: "System")
-        logScreenTopology(reason: "screen change")
-        screenParamsDebouncer.schedule(delay: 0.4) { [weak self] in self?.burstReposition() }
-    }
-
-    private func logScreenTopology(reason: String) {
-        let screens = NSScreen.screens
-        let forced = settings?.targetDisplayID ?? 0
-        logger.log("Displays after \(reason): \(screens.count) — forced target id=\(forced)", tag: "Display")
-        for screen in screens {
-            logger.log("  · \(screen.nannyLogDescriptor)", tag: "Display")
-        }
-    }
-
-    private func recentDisplayEventDescription() -> String? {
-        let now = Date()
-        let candidates: [(String, Date?)] = [("wake", lastWakeAt), ("screen change", lastScreenChangeAt)]
-        let recent = candidates
-            .compactMap { label, date -> (String, TimeInterval)? in
-                guard let date else { return nil }
-                let elapsed = now.timeIntervalSince(date)
-                return elapsed <= 5 ? (label, elapsed) : nil
-            }
-            .min { $0.1 < $1.1 }
-        guard let (label, elapsed) = recent else { return nil }
-        return "\(Int(elapsed * 1000))ms since last \(label)"
-    }
-
-    private func handleDisplaySleep() {
-        guard settings?.holdWhileAsleep == true else { return }
-        isDisplaySleeping = true
-        logger.log("Display sleeping — holding banners", tag: "System")
-        guard let ncApp else { return }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return }
-        var parkedBanners = 0
-        var skippedWidgets = 0
-        for window in windows {
-            if isProtectedWidget(window) { skippedWidgets += 1; continue }
-            setWindowPosition(window, to: Self.parkPoint)
-            parkedBanners += 1
-            if !pendingWakeWindows.contains(where: { CFEqual($0, window) }) {
-                pendingWakeWindows.append(window)
-            }
-        }
-        logger.log("Display sleep — parked \(parkedBanners) banner(s), left \(skippedWidgets) desktop widget(s) in place", tag: "Widget")
-    }
-
-    /// After system wake, reattach if the PID changed and sweep arrivals missed during sleep.
-    private func handleSystemWake() {
-        lastWakeAt = Date()
-        logger.log("System woke — checking NC attachment", tag: "System")
-        checkObserverAttachment(reason: "system wake")
-        burstReposition()
-        scheduleWakeRestart()
-    }
-
-    private var wakeRestartItem: DispatchWorkItem?
-    private var axEventsSinceWake = 0
-
-    /// Restart once after wake to recover suspected lost AX delivery; logs distinguish silence from
-    /// new arrivals.
-    private func scheduleWakeRestart() {
-        wakeRestartItem?.cancel()
-        axEventsSinceWake = 0
-        let atWake = bannersUpCount()
-        let item = DispatchWorkItem { [weak self] in
-            guard let self, self.isObserving else { return }
-            let now = self.bannersUpCount()
-            let deaf = now > atWake && self.axEventsSinceWake == 0
-            self.logger.log("Wake restart — banners \(atWake) at wake, \(now) now, \(self.axEventsSinceWake) AX event(s) in between\(deaf ? "; observer looked deaf" : "")",
-                            level: deaf ? .warn : .info, tag: "AX")
-            self.startObserving()
-        }
-        wakeRestartItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.wakeRestartDelay, execute: item)
-    }
-    private static let wakeRestartDelay: Double = 2
-
-    private func bannersUpCount() -> Int {
-        guard let ncApp else { return 0 }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return 0 }
-        return windows.reduce(0) { $0 + resolver.findBannerElements(in: $1).count }
-    }
-
-    private func handleDisplayWake() {
-        lastWakeAt = Date()
-        isDisplaySleeping = false
-        checkObserverAttachment(reason: "display wake")
-        guard !pendingWakeWindows.isEmpty else { return }
-        let queued = pendingWakeWindows
-        pendingWakeWindows = []
-        logger.log("Display woke — repositioning \(queued.count) held banner(s)", tag: "System")
-        logScreenTopology(reason: "wake")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            guard let self else { return }
-            for window in queued { self.repositionWindow(window) }
-            if let secs = self.settings?.autoDismissSeconds {
-                self.customBannerManager.resetDismissTimers(autoDismissSeconds: secs)
-            }
-        }
-    }
+    var wakeRestartItem: DispatchWorkItem?
+    var axEventsSinceWake = 0
 
     private var scaleTimer: DispatchSourceTimer?
     private var activeBannerElement: AXUIElement? = nil
@@ -1213,7 +1086,7 @@ package final class NotificationRepositioner: ObservableObject {
         findBannerElement(in: window) != nil && appName(for: window) != nil
     }
 
-    private func repositionWindow(_ window: AXUIElement, attempt: Int = 0) {
+    func repositionWindow(_ window: AXUIElement, attempt: Int = 0) {
         let gen = nextGeneration(for: CFHash(window))
         let testGroupID = effectiveTestGroup(for: window)
 
@@ -2164,7 +2037,7 @@ package final class NotificationRepositioner: ObservableObject {
         return setWindowPosition(window, to: CGPoint(x: x, y: -9999))
     }
 
-    private func isProtectedWidget(_ window: AXUIElement) -> Bool {
+    func isProtectedWidget(_ window: AXUIElement) -> Bool {
         settings?.protectDesktopWidgets == true && findBannerElement(in: window) == nil
     }
 
