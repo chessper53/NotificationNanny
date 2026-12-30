@@ -12,10 +12,7 @@ extension NotificationRepositioner {
                 let appActions = NotificationActions.appActions(of: el)
                 NCMenus.read(of: NCMenus.target(of: el), in: window, logger: self.logger) { items in
                     guard var items else { return }
-                    if !withAppActions {
-                        while let first = items.first, first.kind == .action, appActions.contains(first.title) { items.removeFirst() }
-                        if items.first?.kind == .separator { items.removeFirst() }
-                    }
+                    if !withAppActions { items = NCMenuFilter.withoutAppActions(items, appActions: appActions) }
                     if !items.isEmpty { done(items) }
                 }
             },

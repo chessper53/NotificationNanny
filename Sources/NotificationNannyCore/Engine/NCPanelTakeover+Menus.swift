@@ -9,11 +9,7 @@ extension NCPanelTakeover {
         let target = NCMenus.target(of: el)
         readRealMenu(of: target) { [weak self] items in
             guard let self, self.isActive, var items else { return }
-            if !withAppActions {
-                // The buttons come first, then a separator.
-                while let first = items.first, first.kind == .action, row.actions.contains(first.title) { items.removeFirst() }
-                if items.first?.kind == .separator { items.removeFirst() }
-            }
+            if !withAppActions { items = NCMenuFilter.withoutAppActions(items, appActions: row.actions) }
             guard !items.isEmpty else { return }
             self.menu = NCPanelMenu(target: .row(row.id), items: items, anchor: anchor, trailing: trailing)
         }

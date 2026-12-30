@@ -58,7 +58,7 @@ jobs:
           - name: banners and placement
             filter: 'NotificationNannyTests\.(BannerAnchoringTests|BannerDecisionTests|BannerDismissTimersTests|BannerOverlayHeightTests|BannerPileGeometryTests|BannerTextSplitTests|CalendarDayViewTests|NotificationPositionGeometryTests|NotificationPositionTests|ParkedWindowHomeTests|PileOrderTests|RecentDisplayEventTests|ScreenPlacementTests)'
           - name: Notification Center panel and widgets
-            filter: 'NotificationNannyTests\.(ClockClickQueueTests|ClockHitAreaTests|NCActionNamesTests|NCHistoryPruningTests|NCMenuTickTests|NCPanelModelTests|NCPanelOffsetTests|NCWidgetPlacementTests|WidgetBlankTests)'
+            filter: 'NotificationNannyTests\.(ClockClickQueueTests|ClockHitAreaTests|NCActionNamesTests|NCHistoryPruningTests|NCMenuFilterTests|NCMenuTickTests|NCPanelModelTests|NCPanelOffsetTests|NCWidgetPlacementTests|WidgetBlankTests)'
           - name: diagnostics and system
             filter: 'NotificationNannyTests\.(AppIconCacheTests|AppNameFromDescriptionTests|AXIntegrationTests|AXStringTests|CrashDiagnosticsTests|InstalledAppIndexLocalizedNameTests|LogPrivacyTests|NannyLoggerTests|PrivacyAccessTests)'
     steps:
