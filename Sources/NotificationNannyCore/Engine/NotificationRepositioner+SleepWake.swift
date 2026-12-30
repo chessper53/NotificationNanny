@@ -41,17 +41,8 @@ extension NotificationRepositioner {
     }
 
     func recentDisplayEventDescription() -> String? {
-        let now = Date()
-        let candidates: [(String, Date?)] = [("wake", lastWakeAt), ("screen change", lastScreenChangeAt)]
-        let recent = candidates
-            .compactMap { label, date -> (String, TimeInterval)? in
-                guard let date else { return nil }
-                let elapsed = now.timeIntervalSince(date)
-                return elapsed <= 5 ? (label, elapsed) : nil
-            }
-            .min { $0.1 < $1.1 }
-        guard let (label, elapsed) = recent else { return nil }
-        return "\(Int(elapsed * 1000))ms since last \(label)"
+        RecentDisplayEvent.describe(now: Date(),
+                                    events: [("wake", lastWakeAt), ("screen change", lastScreenChangeAt)])
     }
 
     private func handleDisplaySleep() {
