@@ -60,7 +60,7 @@ If you installed before 8.0.5 and `brew update` shows an error for this tap, run
 - Reply right in a custom banner, which keeps the app's own buttons.
 - Click the clock for a Notification Center of your own. It copies the system's and uses your colours, and you choose its size, side and screen. It can filter by app and show your widgets too.
 - Save up to 5 presets, switch between them in one click, and back up or import your settings.
-- App support in English, French, Spanish, German and Italian.
+- App support in English, French, Spanish, German, Italian, Dutch, Portuguese and Japanese.
 
 <p align="center">
   <img src="docs/screenshots/position.webp" width="270" alt="Position settings: drag the banner on a preview of your screen" />

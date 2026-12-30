@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Supported language overrides; `.system` follows Foundation's normal resolution.
 package enum AppLanguage: String, CaseIterable, Identifiable {
-    case system, en, fr, es, de, it
+    case system, en, fr, es, de, it, nl, pt, ja
     package var id: String { rawValue }
 
     /// Show language names in their own language so users can recognize them.
@@ -14,6 +14,9 @@ package enum AppLanguage: String, CaseIterable, Identifiable {
         case .es:     return "Español"
         case .de:     return "Deutsch"
         case .it:     return "Italiano"
+        case .nl:     return "Nederlands"
+        case .pt:     return "Português"
+        case .ja:     return "日本語"
         }
     }
 
@@ -25,6 +28,9 @@ package enum AppLanguage: String, CaseIterable, Identifiable {
         case .es:     return "Español"
         case .de:     return "Deutsch"
         case .it:     return "Italiano"
+        case .nl:     return "Nederlands"
+        case .pt:     return "Português"
+        case .ja:     return "日本語"
         }
     }
 }

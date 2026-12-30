@@ -1,0 +1,312 @@
+/* Sidebar tabs */
+"Position" = "Positie";
+"Exceptions" = "Uitzonderingen";
+"Banner" = "Banner";
+"Presets" = "Voorinstellingen";
+"General" = "Algemeen";
+"Import & Export" = "Importeren en exporteren";
+"Diagnostics" = "Diagnose";
+"Help" = "Help";
+"Disable" = "Schakel uit";
+"Enable" = "Schakel in";
+"Quit" = "Stop";
+
+/* Permission / update banners */
+"Accessibility access granted" = "Toegang tot Toegankelijkheid gegeven";
+"Accessibility access required" = "Toegang tot Toegankelijkheid vereist";
+"In System Settings, open Privacy & Security, then Device Control and Data Access, and turn on NotificationNanny." = "Open in Systeeminstellingen 'Privacy en beveiliging', dan 'Apparaatbeheer en gegevenstoegang', en schakel NotificationNanny in.";
+"In System Settings, open Privacy & Security, then \"System & App Protection Override\". Click +, choose NotificationNanny and allow it." = "Open in Systeeminstellingen 'Privacy en beveiliging', dan \"System & App Protection Override\". Klik op +, kies NotificationNanny en sta het toe.";
+"NotificationNanny needs this to reposition and intercept notification banners." = "NotificationNanny heeft dit nodig om meldingsbanners te verplaatsen en op te vangen.";
+"Grant Access" = "Geef toegang";
+"Update Now" = "Werk nu bij";
+"View Release" = "Bekijk release";
+"Relaunch" = "Start opnieuw";
+"Updating via Homebrew…" = "Bijwerken via Homebrew…";
+"Relaunch to apply changes" = "Start opnieuw om wijzigingen toe te passen";
+"Update failed" = "Bijwerken mislukt";
+
+/* Shared controls */
+"Horizontal" = "Horizontaal";
+"Vertical" = "Verticaal";
+"Fine-tune" = "Verfijnen";
+"Reset" = "Herstel";
+"Cancel" = "Annuleer";
+"Clear" = "Wis";
+"Save" = "Bewaar";
+"Send" = "Verstuur";
+"Send Test Notification" = "Verstuur testmelding";
+
+/* Position tab */
+"Choose where banners appear. Drag the banner on the preview. It matches your real screen exactly." = "Kies waar banners verschijnen. Sleep de banner in de voorvertoning. Die komt precies overeen met je echte scherm.";
+"Default Position" = "Standaardpositie";
+"Auto" = "Automatisch";
+
+/* Banner tab */
+"Default Scale" = "Standaardschaal";
+"Background Color" = "Achtergrondkleur";
+"Custom" = "Aangepast";
+"Pick any custom color" = "Kies een eigen kleur";
+"Tint active. Custom renderer on" = "Tint actief. Eigen weergave aan";
+"No tint" = "Geen tint";
+"Text Color" = "Tekstkleur";
+"Custom text color active. Custom renderer on" = "Eigen tekstkleur actief. Eigen weergave aan";
+"Default. Follows system appearance" = "Standaard. Volgt de weergave van het systeem";
+"Animation" = "Animatie";
+"Replay" = "Speel opnieuw";
+"System-style slide-in. Other animations activate the custom renderer." = "Inschuiven zoals het systeem. Andere animaties schakelen de eigen weergave in.";
+"Custom animation active. Replaces the system banner." = "Eigen animatie actief. Vervangt de systeembanner.";
+"Per-app overrides" = "Instellingen per app";
+"Using default" = "Standaard";
+"Customize" = "Pas aan";
+"Animation for this group" = "Animatie voor deze groep";
+"Color" = "Kleur";
+"Test" = "Test";
+"px" = "px";
+
+
+/* Exception groups */
+"Create groups of apps and give each group its own rules: position, screen, banner type, and scale. Apps not in any group use the defaults." = "Maak groepen van apps en geef elke groep eigen regels: positie, scherm, type banner en schaal. Apps die in geen groep zitten, gebruiken de standaardinstellingen.";
+"No exceptions yet." = "Nog geen uitzonderingen.";
+"Name" = "Naam";
+"Create" = "Maak aan";
+"Screen:" = "Scherm:";
+"Default" = "Standaard";
+"Assigned Apps" = "Toegewezen apps";
+"No apps seen yet. Receive a notification from any app and it will appear here." = "Nog geen apps gezien. Zodra een app een melding stuurt, verschijnt die hier.";
+
+/* Presets tab */
+"Save and switch between named configurations. Presets capture your full setup including per-app rules." = "Bewaar configuraties met een naam en wissel ertussen. Een voorinstelling bevat al je instellingen, ook de regels per app.";
+"No presets yet." = "Nog geen voorinstellingen.";
+"5 preset limit reached" = "Maximaal 5 voorinstellingen bereikt";
+"Done" = "Gereed";
+"Replace your current exception groups?" = "Je huidige uitzonderingsgroepen vervangen?";
+"Apply Preset" = "Pas voorinstelling toe";
+
+/* General tab */
+"App-wide settings for startup, timing, and notification behaviour. These apply globally and are not affected by presets or per-app rules." = "Instellingen voor de hele app: opstarten, timing en gedrag van meldingen. Ze gelden overal en veranderen niet door voorinstellingen of regels per app.";
+"Language" = "Taal";
+
+/* Appearance */
+"Appearance" = "Weergave";
+"Settings window" = "Instellingenvenster";
+"System" = "Systeem";
+"Light" = "Licht";
+"Dark" = "Donker";
+
+"App Language" = "Taal van de app";
+"System Default" = "Systeemstandaard";
+"Restart NotificationNanny to apply the new language." = "Start NotificationNanny opnieuw om de nieuwe taal te gebruiken.";
+"Startup" = "Opstarten";
+"Launch at login" = "Open bij inloggen";
+"Hide menu bar icon" = "Verberg symbool in menubalk";
+"Hide the menu bar icon?" = "Symbool in menubalk verbergen?";
+"Hide" = "Verberg";
+"NotificationNanny keeps running and keeps moving your banners. To open Settings again, launch NotificationNanny from your Applications folder." = "NotificationNanny blijft actief en blijft je banners verplaatsen. Open NotificationNanny vanuit de map Apps om de instellingen weer te openen.";
+"Timing" = "Timing";
+"Auto-dismiss" = "Sluit automatisch";
+"s" = "s";
+"Pausing" = "Pauzeren";
+"Pause while screen sharing" = "Pauzeer tijdens schermdeling";
+"Blur banner text (privacy)" = "Vervaag bannertekst (privacy)";
+"Placement & safety" = "Plaatsing en veiligheid";
+"Send to the screen with the cursor" = "Toon op het scherm met de aanwijzer";
+"Don't move Notification Center" = "Verplaats Berichtencentrum niet";
+"Don't move desktop widgets" = "Verplaats bureaubladwidgets niet";
+"Hold banners while display is asleep" = "Houd banners vast als het scherm slaapt";
+"Reset All Settings" = "Herstel alle instellingen";
+"Reset all settings?" = "Alle instellingen herstellen?";
+"This will clear all positions, exceptions, presets and restore defaults. This cannot be undone." = "Hiermee worden alle posities, uitzonderingen en voorinstellingen gewist en de standaardinstellingen hersteld. Dit kan niet ongedaan worden gemaakt.";
+
+/* Backup controls */
+"Export your settings to a file or import a previously saved backup. Everything is included: positions, scale, per-app rules, presets, and general toggles." = "Exporteer je instellingen naar een bestand of importeer een eerder bewaarde reservekopie. Alles zit erin: posities, schaal, regels per app, voorinstellingen en algemene opties.";
+"Export Settings…" = "Exporteer instellingen…";
+"Save a backup to a JSON file" = "Bewaar een reservekopie als JSON-bestand";
+"Import Settings…" = "Importeer instellingen…";
+"Restore from a previously exported file" = "Zet terug vanuit een eerder geëxporteerd bestand";
+"Replace all settings?" = "Alle instellingen vervangen?";
+"Import" = "Importeer";
+"This will overwrite all current positions, exceptions, presets and general settings. This cannot be undone." = "Hiermee worden alle huidige posities, uitzonderingen, voorinstellingen en algemene instellingen overschreven. Dit kan niet ongedaan worden gemaakt.";
+
+/* Help tab */
+"Need help or have an idea?" = "Hulp nodig of een idee?";
+"Report a bug" = "Meld een bug";
+"Diagnostics attached · full log copied to clipboard" = "Diagnose bijgevoegd · volledig log gekopieerd naar klembord";
+"Auto-attaches diagnostics & logs" = "Voegt diagnose en logs automatisch toe";
+"Request a feature" = "Vraag een functie aan";
+"Got an idea for an improvement" = "Een idee voor een verbetering";
+"View all issues" = "Bekijk alle issues";
+"Browse open and completed issues" = "Blader door open en afgehandelde issues";
+"Source code" = "Broncode";
+"NotificationNanny is open source" = "NotificationNanny is opensource";
+"Star it on GitHub" = "Geef een ster op GitHub";
+"A star helps others find NotificationNanny" = "Een ster helpt anderen NotificationNanny te vinden";
+"Diagnostics and activity logs now live in the **Diagnostics** tab. Handy if you want to inspect them before filing a report." = "Diagnose en activiteitenlogs staan nu in het tabblad **Diagnose**. Handig als je ze wilt bekijken voordat je iets meldt.";
+"I work full time, nevertheless I read every issue and try to respond to everyone." = "Ik werk fulltime, toch lees ik elke issue en probeer ik iedereen te antwoorden.";
+"Diagnostics are only attached when you file a report. Nothing is collected or transmitted otherwise." = "Diagnose wordt alleen bijgevoegd als je iets meldt. Verder wordt niets verzameld of verstuurd.";
+
+/* Diagnostics tab */
+"Copies your settings, system info, and recent activity. Paste it into your bug report." = "Kopieert je instellingen, systeeminformatie en recente activiteit. Plak het in je bugmelding.";
+"Copied to clipboard" = "Gekopieerd naar klembord";
+"Copy Diagnostics" = "Kopieer diagnose";
+"Developer" = "Ontwikkelaar";
+"Apply a report" = "Pas een rapport toe";
+"Paste a diagnostics report to take over its settings (position, behavior toggles, auto-dismiss, scale) for local reproduction." = "Plak een diagnoserapport om de instellingen ervan over te nemen (positie, gedragsopties, automatisch sluiten, schaal) en het lokaal na te bootsen.";
+"Paste" = "Plak";
+"Apply Settings" = "Pas instellingen toe";
+"Activity log" = "Activiteitenlog";
+"Save…" = "Bewaar…";
+"Filter messages…" = "Filter berichten…";
+"All tags" = "Alle tags";
+"No entries yet. Trigger a notification to start logging." = "Nog geen items. Stuur een melding om het loggen te starten.";
+"No entries match the current filter." = "Geen items die overeenkomen met het huidige filter.";
+"Edge-case tools" = "Hulpmiddelen voor randgevallen";
+"Dump AX tree" = "Dump AX-boom";
+"Logs the live Notification Center window tree for any banners on screen." = "Logt de actuele vensterboom van Berichtencentrum voor alle banners op het scherm.";
+"Dump" = "Dump";
+"Back-to-back burst" = "Snelle reeks";
+"Fires several notifications in rapid succession to reproduce the rapid-message race." = "Stuurt snel na elkaar meerdere meldingen om het probleem met snel opeenvolgende berichten na te bootsen.";
+"Edge-case notifications" = "Meldingen voor randgevallen";
+"Send a tricky notification through the real path to test extraction, wrapping, and unicode. Renders custom only when custom mode is active for the sender." = "Stuur een lastige melding via de echte route om uitlezen, tekstomloop en Unicode te testen. Wordt alleen eigen weergegeven als de eigen modus voor de afzender actief is.";
+
+/* Menu bar quick actions */
+"Resume (paused until %@)" = "Hervat (gepauzeerd tot %@)";
+"15 minutes" = "15 minuten";
+"30 minutes" = "30 minuten";
+"1 hour" = "1 uur";
+"Pause for…" = "Pauzeer…";
+"Settings…" = "Instellingen…";
+"Quit NotificationNanny" = "Stop NotificationNanny";
+
+/* Banner tab: order of a custom banner pile */
+"Stacking" = "Stapelen";
+"Newest on top" = "Nieuwste bovenaan";
+"Newest at the bottom" = "Nieuwste onderaan";
+"Order of notifications that are up together. Custom banner only: macOS stacks its own banner newest on top." = "Volgorde van meldingen die tegelijk in beeld zijn. Alleen eigen banner: macOS stapelt zijn eigen banner met de nieuwste bovenaan.";
+
+/* Custom Notification Center */
+"Notifications" = "Meldingen";
+"No notifications" = "Geen meldingen";
+"All" = "Alle";
+"Clear All" = "Wis alles";
+"Show less" = "Toon minder";
+"Notification Center doesn't share its times, so NotificationNanny notes when each banner appears. Notifications that came in while it wasn't running have no time." = "Berichtencentrum deelt zijn tijden niet, dus NotificationNanny noteert wanneer elke banner verschijnt. Meldingen die binnenkwamen toen het niet actief was, hebben geen tijd.";
+"NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "NotificationNanny kan een eigen lijst tonen als je op de klok klikt, in plaats van het paneel van Berichtencentrum. Je meldingen blijven in Berichtencentrum: dit is een andere weergave ervan, en alles wat je hier doet, gaat daarheen terug.";
+"Notification Center" = "Berichtencentrum";
+"Use NotificationNanny's Notification Center" = "Gebruik Berichtencentrum van NotificationNanny";
+"List" = "Lijst";
+"App filter above your notifications" = "Appfilter boven je meldingen";
+"A row of apps above the list; click one to see only its notifications." = "Een rij apps boven de lijst; klik op een app om alleen de meldingen daarvan te zien.";
+"Widgets" = "Widgets";
+"Widgets are drawn by their own apps, so NotificationNanny can only show them as live pictures of the real ones. That needs Screen Recording. Leave this off and widgets are simply left out." = "Widgets worden door hun eigen apps getekend, dus NotificationNanny kan ze alleen tonen als live beelden van de echte. Daarvoor is Schermopname nodig. Laat je dit uit, dan worden widgets gewoon weggelaten.";
+"Widgets are in beta and can make Notification Center slower to open for now." = "Widgets zijn in bèta en kunnen Berichtencentrum voorlopig trager laten openen.";
+"Show widgets" = "Toon widgets";
+"Screen Recording is allowed" = "Schermopname is toegestaan";
+"Screen Recording isn't allowed yet" = "Schermopname is nog niet toegestaan";
+"Allow NotificationNanny in System Settings. If you just did, quit and reopen NotificationNanny: macOS only applies it after a restart." = "Sta NotificationNanny toe in Systeeminstellingen. Heb je dat net gedaan, stop NotificationNanny dan en open het opnieuw: macOS past het pas toe na een herstart.";
+"Open System Settings" = "Open Systeeminstellingen";
+"Look" = "Uiterlijk";
+"Rows look like your banners: their colour, text colour and privacy blur come from the Banner tab and your exceptions." = "Rijen zien eruit als je banners: kleur, tekstkleur en privacyvervaging komen uit het tabblad Banner en je uitzonderingen.";
+"Size" = "Grootte";
+"Side" = "Kant";
+"Right" = "Rechts";
+"Left" = "Links";
+"Opens on" = "Opent op";
+"Where you click the clock" = "Waar je op de klok klikt";
+"Where your banners go" = "Waar je banners verschijnen";
+"Extras" = "Extra's";
+"More" = "Meer";
+"Open Notification Center" = "Open Berichtencentrum";
+"As macOS: on the right, on the screen whose clock you click." = "Zoals macOS: rechts, op het scherm waarvan je op de klok klikt.";
+"The side of the screen, and which screen it opens on." = "De kant van het scherm, en op welk scherm het opent.";
+"As macOS: in from the edge of the screen." = "Zoals macOS: vanaf de rand van het scherm.";
+"How it comes in when you click the clock, and goes when it closes." = "Hoe het verschijnt als je op de klok klikt, en verdwijnt als het sluit.";
+"Adds a row of app buttons above your notifications, to show one app at a time. macOS's Notification Center doesn't have this, so it starts off." = "Voegt een rij appknoppen toe boven je meldingen, om één app tegelijk te tonen. Berichtencentrum van macOS heeft dit niet, dus het staat eerst uit.";
+"Same as banners" = "Zoals banners";
+"As macOS. Drag it anywhere on the preview." = "Zoals macOS. Sleep het naar elke plek in de voorvertoning.";
+"Drag it anywhere on the preview." = "Sleep het naar elke plek in de voorvertoning.";
+"Same as your banners, and per app where your exception groups set one." = "Zoals je banners, en per app waar je uitzonderingsgroepen er een instellen.";
+"No tint: the system's look." = "Geen tint: het uiterlijk van het systeem.";
+"One tint for every row." = "Eén tint voor elke rij.";
+"Same as your banners." = "Zoals je banners.";
+"Custom text color active." = "Eigen tekstkleur actief.";
+"Center" = "Midden";
+"Disconnected display" = "Losgekoppeld beeldscherm";
+"All apps" = "Alle apps";
+"Same as All apps" = "Zoals Alle apps";
+"Scale" = "Schaal";
+"New exception group" = "Nieuwe uitzonderingsgroep";
+"Delete exception group" = "Verwijder uitzonderingsgroep";
+"This exception group's own place, on the screen picked above. Default is the screen All apps use." = "De eigen plek van deze uitzonderingsgroep, op het scherm dat hierboven is gekozen. Standaard is het scherm dat Alle apps gebruikt.";
+"Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most." = "Apps in een uitzonderingsgroep gebruiken de instellingen hieronder in plaats van die van Alle apps, en de eigen plek in het tabblad Positie. Een app zit in hoogstens één uitzonderingsgroep.";
+"No apps in this exception group yet. Add them on the Banner tab." = "Nog geen apps in deze uitzonderingsgroep. Voeg ze toe in het tabblad Banner.";
+"Strength" = "Sterkte";
+"Want different settings for some apps? Make an exception group of them, and pick what's different." = "Andere instellingen voor sommige apps? Maak er een uitzonderingsgroep van en kies wat anders is.";
+"Every app outside an exception group shows its banners here." = "Elke app buiten een uitzonderingsgroep toont zijn banners hier.";
+
+/* Sounds tab */
+"Sounds" = "Geluiden";
+"New sound group" = "Nieuwe geluidsgroep";
+"Delete sound group" = "Verwijder geluidsgroep";
+"Want some apps to sound different? Make a sound group of them, and pick its sound." = "Moeten sommige apps anders klinken? Maak er een geluidsgroep van en kies het geluid.";
+"macOS sounds" = "Geluiden van macOS";
+"macOS still plays each app's own sound, and nothing outside it can hold that back. To hear only the sound picked here, open System Settings › Notifications, click the app under Application Notifications, and turn off \"Play sound for notification\"." = "macOS speelt nog steeds het eigen geluid van elke app af, en niets daarbuiten kan dat tegenhouden. Wil je alleen het hier gekozen geluid horen, open dan Systeeminstellingen › Berichtgeving, klik op de app onder 'Programmameldingen' en schakel 'Speel geluid af voor meldingen' uit.";
+"Open Notification Settings" = "Open instellingen voor meldingen";
+"Notifications from these apps play the sound below. An app is in one sound group at most." = "Meldingen van deze apps spelen het geluid hieronder af. Een app zit in hoogstens één geluidsgroep.";
+"Sound" = "Geluid";
+"Play" = "Speel af";
+"Choose File…" = "Kies bestand…";
+"Plays when a banner from one of these apps appears. Sounds you add to the Sounds folder in your Library show up here too." = "Klinkt als een banner van een van deze apps verschijnt. Geluiden die je aan de map Sounds in je Bibliotheek toevoegt, verschijnen hier ook.";
+"Volume" = "Volume";
+"Relative to your Mac's volume." = "Ten opzichte van het volume van je Mac.";
+"Default. Every app plays its own sound, as macOS does." = "Standaard. Elke app speelt zijn eigen geluid af, zoals macOS dat doet.";
+"Every app outside a sound group plays this when its banner appears." = "Elke app buiten een geluidsgroep speelt dit af als zijn banner verschijnt.";
+"Same as All apps." = "Zoals Alle apps.";
+"Default. These apps play their own sound, as macOS does." = "Standaard. Deze apps spelen hun eigen geluid af, zoals macOS dat doet.";
+"Each app's own sound, as macOS plays it" = "Het eigen geluid van elke app, zoals macOS het afspeelt";
+"Pick a sound for all apps" = "Kies een geluid voor alle apps";
+"Pick a sound for this sound group" = "Kies een geluid voor deze geluidsgroep";
+"Import failed" = "Importeren mislukt";
+"Export failed" = "Exporteren mislukt";
+"This file isn't a NotificationNanny backup." = "Dit bestand is geen reservekopie van NotificationNanny.";
+"This backup was made by a newer version of NotificationNanny. Update NotificationNanny, then import it again." = "Deze reservekopie is gemaakt met een nieuwere versie van NotificationNanny. Werk NotificationNanny bij en importeer de kopie opnieuw.";
+"This backup has values NotificationNanny doesn't allow, so nothing was imported." = "Deze reservekopie bevat waarden die NotificationNanny niet toestaat, dus er is niets geïmporteerd.";
+"This file couldn't be read." = "Dit bestand kon niet worden gelezen.";
+"The backup couldn't be saved." = "De reservekopie kon niet worden bewaard.";
+"OK" = "OK";
+
+/* Native panel opening protection */
+"Hide the native panel completely" = "Verberg het standaardpaneel volledig";
+"Turn this on if the native Notification Center briefly flashes before yours appears. NotificationNanny then covers that spot with a picture of your screen while it opens, which needs Screen Recording." = "Schakel dit in als het standaard Berichtencentrum even oplicht voordat het jouwe verschijnt. NotificationNanny bedekt die plek dan tijdens het openen met een beeld van je scherm. Daarvoor is Schermopname nodig.";
+"Allow Screen Recording" = "Sta Schermopname toe";
+
+/* Permissions tab */
+"Permissions" = "Toestemmingen";
+"What NotificationNanny may use on this Mac, and what for. It asks only when a feature you turn on needs it." = "Wat NotificationNanny op deze Mac mag gebruiken, en waarvoor. Het vraagt alleen toestemming als een functie die je inschakelt die nodig heeft.";
+"Accessibility" = "Toegankelijkheid";
+"Device Control and Data Access" = "Apparaatbeheer en gegevenstoegang";
+"Screen Recording" = "Schermopname";
+"Login item" = "Inlogonderdeel";
+"Allowed" = "Toegestaan";
+"Not allowed" = "Niet toegestaan";
+"Not needed with your settings" = "Niet nodig met je instellingen";
+"Not asked yet" = "Nog niet gevraagd";
+"On" = "Aan";
+"Off" = "Uit";
+"Reads the banners Notification Center shows and moves them. Without it, NotificationNanny can't do anything." = "Leest de banners die Berichtencentrum toont en verplaatst ze. Zonder dit kan NotificationNanny niets doen.";
+"Only for NotificationNanny's Notification Center: to show widgets, and to cover the native panel while it opens. The pictures stay in memory and are never saved." = "Alleen voor Berichtencentrum van NotificationNanny: om widgets te tonen en het standaardpaneel tijdens het openen te bedekken. De beelden blijven in het geheugen en worden nooit bewaard.";
+"Never asked for: Full Disk Access, Photos, Contacts, Calendars, Camera, Microphone or Location." = "Nooit gevraagd: Volledige schijftoegang, Foto's, Contacten, Agenda's, Camera, Microfoon of Locatie.";
+"Basic functionality" = "Basisfuncties";
+"Without this, NotificationNanny can't read, move or restyle any banner." = "Zonder dit kan NotificationNanny geen banners lezen, verplaatsen of anders vormgeven.";
+"Only for certain features" = "Alleen voor bepaalde functies";
+"macOS asks only when you turn on the feature that uses it. Everything else works without them." = "macOS vraagt pas als je de functie inschakelt die het gebruikt. Al het andere werkt zonder.";
+"For:" = "Voor:";
+"See all permissions" = "Bekijk alle toestemmingen";
+"Remove Access" = "Trek toegang in";
+"Ask Now" = "Vraag nu";
+"Remove this permission?" = "Deze toestemming intrekken?";
+"NotificationNanny stops moving and restyling banners until you allow it again." = "NotificationNanny stopt met het verplaatsen en vormgeven van banners tot je het weer toestaat.";
+"Allowing it again takes a few steps in System Settings." = "Opnieuw toestaan kost een paar stappen in Systeeminstellingen.";
+"Widgets and the cover over the native panel stop working. macOS may apply it only after NotificationNanny restarts." = "Widgets en de bedekking van het standaardpaneel werken niet meer. Mogelijk past macOS dit pas toe na een herstart van NotificationNanny.";
+"Couldn't remove it. Turn it off in System Settings instead." = "Intrekken lukte niet. Schakel het in plaats daarvan uit in Systeeminstellingen.";
+"Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off." = "Alleen voor 'Verstuur testmelding'. Zonder dit komen testmeldingen van Scripteditor. macOS laat ze alleen in Systeeminstellingen uitschakelen.";
+"Opens NotificationNanny when you log in. macOS lists it under Login Items." = "Opent NotificationNanny als je inlogt. macOS toont het bij 'Inlogonderdelen'.";
