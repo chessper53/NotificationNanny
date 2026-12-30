@@ -24,7 +24,7 @@ extension NCPanelTakeover {
         var clearMenu: AXUIElement?
         var footer = NCPanelFooter()
         /// The panel's widgets with their frames in the window; nil when not asked for.
-        var widgets: [(String, AXUIElement, CGRect)]?
+        var widgets: NCWidgetRead?
     }
 
     /// Notification Center's own names and roles a read needs, taken on the main thread.
@@ -54,7 +54,7 @@ extension NCPanelTakeover {
         let names = readNames
         // Widgets are read with the list, off the main thread: walking the tree here every event
         // and every watchdog tick made the panel stutter.
-        let withWidgets = showsWidgets
+        let withWidgets = listReadWidgetLookup(opening: now)
         if now {
             apply(Self.read(window, names, widgets: withWidgets), confirmingDrops: false)
             return
@@ -83,6 +83,18 @@ extension NCPanelTakeover {
         }
     }
 
+    /// Nil leaves widgets out of a list read: while opening with a remembered layout they are
+    /// already shown, and their own capture reads them once the panel is up.
+    private func listReadWidgetLookup(opening: Bool) -> NCWidgetLookup? {
+        guard showsWidgets else { return nil }
+        let hasLayout = !widgetCache.layout.isEmpty
+        let wanted = opening
+            ? NCWidgetWalkPolicy.readsWidgetsWhileOpening(hasLayout: hasLayout)
+            : NCWidgetWalkPolicy.listReadIncludesWidgets(hasLayout: hasLayout,
+                                                         sinceOpening: ProcessInfo.processInfo.systemUptime - openedAt)
+        return wanted ? widgetLookup : nil
+    }
+
     /// How long a loss must last before ours follows it.
     private static let dropConfirm: Double = 0.06
 
@@ -97,7 +109,7 @@ extension NCPanelTakeover {
             }
         }
         if showsWidgets {
-            applyWidgets(read.widgets ?? [])
+            if let found = read.widgets { applyWidgetRead(found) }
         } else if !widgets.isEmpty {
             widgets = []
         }
@@ -145,9 +157,9 @@ extension NCPanelTakeover {
     }
 
     /// Reads the list and footer using AX only; safe off the main thread.
-    private nonisolated static func read(_ window: AXUIElement, _ names: ReadNames, widgets: Bool) -> ListRead {
+    private nonisolated static func read(_ window: AXUIElement, _ names: ReadNames, widgets: NCWidgetLookup?) -> ListRead {
         var result = ListRead()
-        if widgets { result.widgets = widgetFrames(in: window) }
+        if let widgets { result.widgets = readWidgets(in: window, widgets) }
         // Read the footer separately: an empty panel may have no list, only Edit Widgets.
         if let scroll = find(in: window, depth: 0, { $0.stringAttribute(kAXRoleAttribute as String) == (kAXScrollAreaRole as String) }) {
             let kids = scroll.children()

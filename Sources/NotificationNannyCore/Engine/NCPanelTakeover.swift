@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 @preconcurrency import ApplicationServices
 import SwiftUI
 
@@ -71,7 +72,7 @@ final class NCPanelTakeover: ObservableObject {
     }()
     private var clockSequence = 0
     /// What the panel last showed, for an early opening.
-    var lastShown: (snapshot: NCPanelSnapshot, widgets: [NCWidget])?
+    var lastShown: NCPanelSnapshot?
     var earlyShown = false
     var earlyTimeout: DispatchWorkItem?
     private var clockChecking = false
@@ -96,8 +97,22 @@ final class NCPanelTakeover: ObservableObject {
     var parkingGuard: DispatchSourceTimer?
     var widgetElements: [String: AXUIElement] = [:]
     let widgetCapture = WidgetCapture()
-    /// Reuse widget images across openings to avoid empty placeholders during the first capture.
-    var widgetImages: [String: NSImage] = [:]
+    /// Last widget layout and pictures, so an opening never waits for a capture. Memory only.
+    var widgetCache = NCWidgetCache<NSImage>()
+    /// The elements holding the widgets, so a read needn't walk the whole tree.
+    var widgetParents: [AXUIElement] = []
+    /// When the tree was last walked for widgets (system uptime).
+    var lastWidgetWalk: Double?
+    var hostSize: CGSize?
+    var hostWindowNumber: CGWindowID?
+    /// Changes when an opening's widget work ends, so late captures are dropped.
+    var widgetSession = 0
+    var widgetsDrawn = false
+    /// Until the first widget read of an opening, the widgets shown are the remembered ones.
+    var widgetsReadThisOpening = false
+    var capturingWidgets = false
+    var pendingCapture: DispatchWorkItem?
+    private var permissionWatch: AnyCancellable?
     var widgetTimer: Timer?
     let actions = NotificationActions()
     /// Mirrors a reply while one is open: the typing goes to Notification Center's field.
@@ -119,6 +134,10 @@ final class NCPanelTakeover: ObservableObject {
 
     init(logger: NannyLogger) {
         self.logger = logger
+        permissionWatch = ScreenRecordingPermission.shared.$isGranted.sink { [weak self] granted in
+            guard !granted else { return }
+            MainActor.assumeIsolated { self?.forgetWidgets() }
+        }
     }
 
     /// Owned windows, including one awaiting restoration, must be left alone by the repositioner.
@@ -146,6 +165,16 @@ final class NCPanelTakeover: ObservableObject {
         else { stopClockShield() }
         if !enabled, isActive { end(reason: "turned off", stillOpen: isPanelOpen()) }
         let next = readOptions()
+        if !enabled || !next.widgets {
+            if isActive, options.widgets {
+                stopWidgets()
+                if let origin = desiredOrigin, origin.y != Self.parkedY {
+                    desiredOrigin = CGPoint(x: origin.x, y: Self.parkedY)
+                    keepInPlace()
+                }
+            }
+            forgetWidgets()
+        }
         guard next != options else { return }
         options = next
         if isActive { panel.relayout() }
@@ -195,12 +224,12 @@ final class NCPanelTakeover: ObservableObject {
     /// The normal opening takes over the shown panel; without one it goes away again.
     private func showEarly(on screen: NSScreen) {
         if Self.timing {
-            FileHandle.standardError.write(Data("[early] active=\(isActive) shown=\(earlyShown) last=\(lastShown.map { "\($0.snapshot.rowCount) rows" } ?? "none")\n".utf8))
+            FileHandle.standardError.write(Data("[early] active=\(isActive) shown=\(earlyShown) last=\(lastShown.map { "\($0.rowCount) rows" } ?? "none")\n".utf8))
         }
         guard !isActive, !earlyShown, let last = lastShown else { return }
         options = readOptions()
-        snapshot = last.snapshot
-        widgets = last.widgets
+        snapshot = last
+        widgets = cachedWidgets()
         earlyShown = true
         panel.show(on: screen)
         Self.mark("early panel shown")

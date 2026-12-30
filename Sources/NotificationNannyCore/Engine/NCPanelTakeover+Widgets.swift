@@ -1,21 +1,77 @@
 import AppKit
 @preconcurrency import ApplicationServices
 
+/// What an AX read for widgets is told: the known widgets' parents and whether to walk the tree.
+struct NCWidgetLookup: @unchecked Sendable {
+    let parents: [AXUIElement]
+    let known: [String]
+    let fullWalk: Bool
+}
+
+/// Widgets found by an AX read, with their frames in Notification Center's window.
+struct NCWidgetRead: @unchecked Sendable {
+    var found: [(String, AXUIElement, CGRect)] = []
+    /// The widgets' parents after a full walk; nil when the quick read held.
+    var parents: [AXUIElement]?
+    var windowSize: CGSize?
+}
+
 extension NCPanelTakeover {
     var showsWidgets: Bool {
         options.widgets && ScreenRecordingPermission.shared.isGranted
     }
 
-    /// Each widget with its frame in Notification Center's window; AX only, safe off the main
-    /// thread.
-    nonisolated static func widgetFrames(in window: AXUIElement) -> [(String, AXUIElement, CGRect)] {
-        guard let origin = window.point() else { return [] }
+    nonisolated static let widgetPrefix = "widget-local:"
+
+    /// The next widget read: a quick one through the known parents unless a full walk is due.
+    var widgetLookup: NCWidgetLookup {
+        // Widgets a walk lost are not known, even while ours still shows them.
+        let known = widgetParents.isEmpty ? [] : widgetCache.layout.map(\.id)
+        return NCWidgetLookup(parents: widgetParents, known: known,
+                              fullWalk: NCWidgetWalkPolicy.needsFullWalk(known: known, lastFullWalk: lastWidgetWalk,
+                                                                         now: ProcessInfo.processInfo.systemUptime))
+    }
+
+    /// AX only, safe off the main thread. Asks the known parents first and walks the whole tree
+    /// only when that finds anything other than the known widgets.
+    nonisolated static func readWidgets(in window: AXUIElement, _ lookup: NCWidgetLookup) -> NCWidgetRead {
+        guard let origin = window.point() else { return NCWidgetRead() }
+        let size = window.size()
+        if !lookup.fullWalk {
+            // The last walk found no widgets and the next isn't due yet.
+            guard !lookup.parents.isEmpty else { return NCWidgetRead(found: [], parents: nil, windowSize: size) }
+            var quick: [(String, AXUIElement)] = []
+            for parent in lookup.parents {
+                for child in parent.children() {
+                    if let id = child.identifier, id.hasPrefix(widgetPrefix) { quick.append((id, child)) }
+                }
+            }
+            if NCWidgetWalkPolicy.quickReadHolds(known: lookup.known, found: quick.map(\.0)) {
+                return NCWidgetRead(found: framed(quick, origin: origin), parents: nil, windowSize: size)
+            }
+            if timing { FileHandle.standardError.write(Data("[widgets] quick read missed, walking the tree\n".utf8)) }
+        }
         var found: [(String, AXUIElement)] = []
-        collectWidgets(in: window, into: &found)
-        return found.compactMap { id, el in
+        var parents: [AXUIElement] = []
+        collectWidgets(in: window, parent: nil, into: &found, parents: &parents)
+        return NCWidgetRead(found: framed(found, origin: origin), parents: parents, windowSize: size)
+    }
+
+    private nonisolated static func framed(_ found: [(String, AXUIElement)],
+                                           origin: CGPoint) -> [(String, AXUIElement, CGRect)] {
+        found.compactMap { id, el in
             guard let p = el.point(), let size = el.size() else { return nil }
             return (id, el, CGRect(x: p.x - origin.x, y: p.y - origin.y, width: size.width, height: size.height))
         }
+    }
+
+    func applyWidgetRead(_ read: NCWidgetRead) {
+        if let parents = read.parents {
+            widgetParents = parents
+            lastWidgetWalk = ProcessInfo.processInfo.systemUptime
+        }
+        if let size = read.windowSize { hostSize = size }
+        applyWidgets(read.found)
     }
 
     func applyWidgets(_ found: [(String, AXUIElement, CGRect)]) {
@@ -41,7 +97,12 @@ extension NCPanelTakeover {
                 elements[id] = el
                 continue
             }
-            next.append(NCWidget(id: id, frameInWindow: frame, image: previous[id]?.image ?? widgetImages[id]))
+            let shown = previous[id]?.image.flatMap {
+                NCWidgetCapturePolicy.keepsShownPicture(pictureSize: $0.size, newSize: frame.size,
+                                                        restored: !widgetsReadThisOpening) ? $0 : nil
+            }
+            next.append(NCWidget(id: id, frameInWindow: frame,
+                                 image: shown ?? widgetCache.picture(for: id, size: frame.size)))
             elements[id] = el
             // Delay capture while a resized widget redraws.
             if let before = previous[id]?.frameInWindow.size, before != frame.size {
@@ -49,20 +110,49 @@ extension NCPanelTakeover {
             }
         }
         widgetElements = elements
+        widgetsReadThisOpening = true
+        widgetCache.remember(next.map { NCWidgetSlot(id: $0.id, frame: $0.frameInWindow) })
         if next.map(\.id) != widgets.map(\.id) || next.map(\.frameInWindow) != widgets.map(\.frameInWindow) {
             widgets = next
         }
     }
 
+    /// The remembered widgets with their last good pictures, for an opening that must not wait.
+    func cachedWidgets() -> [NCWidget] {
+        guard options.widgets, !widgetCache.layout.isEmpty else { return [] }
+        // A revoked permission must not show pictures taken while it was allowed.
+        ScreenRecordingPermission.shared.refresh()
+        guard showsWidgets else { return [] }
+        return widgetCache.layout.map {
+            NCWidget(id: $0.id, frameInWindow: $0.frame, image: widgetCache.picture(for: $0.id, size: $0.frame.size))
+        }
+    }
+
+    /// Drops every remembered picture and layout: widgets turned off or Screen Recording revoked.
+    func forgetWidgets() {
+        if !widgetCache.isEmpty, Self.timing {
+            FileHandle.standardError.write(Data("[widgets] forgot \(widgetCache.pictureCount) picture(s)\n".utf8))
+        }
+        widgetCache.clear()
+        widgetParents = []
+        lastWidgetWalk = nil
+        if !widgets.isEmpty { widgets = [] }
+    }
+
     /// Collect panel widgets only; desktop widgets live in separate windows.
-    private nonisolated static func collectWidgets(in el: AXUIElement, into found: inout [(String, AXUIElement)], depth: Int = 0) {
+    private nonisolated static func collectWidgets(in el: AXUIElement, parent: AXUIElement?,
+                                                   into found: inout [(String, AXUIElement)],
+                                                   parents: inout [AXUIElement], depth: Int = 0) {
         guard depth < 10 else { return }
-        if let id = el.identifier, id.hasPrefix("widget-local:") {
+        if let id = el.identifier, id.hasPrefix(widgetPrefix) {
             found.append((id, el))
+            if let parent, !parents.contains(where: { CFEqual($0, parent) }) { parents.append(parent) }
             return
         }
         if el.identifier == "AXNotificationListItems" { return }
-        for child in el.children() { collectWidgets(in: child, into: &found, depth: depth + 1) }
+        for child in el.children() {
+            collectWidgets(in: child, parent: el, into: &found, parents: &parents, depth: depth + 1)
+        }
     }
 
     /// The part of Notification Center's window that draws something: the panel's column.
@@ -116,7 +206,8 @@ extension NCPanelTakeover {
         return CGPoint(x: rows.maxX - content.maxX, y: oursTop + (ours.maxY - rows.maxY) - content.minY)
     }
 
-    /// Keep the native window rendering and capture widgets every two seconds.
+    /// Capture widgets after the panel is visible and every two seconds while it is up. The panel
+    /// already shows the remembered pictures, so nothing here holds up the opening.
     func startWidgets() {
         Self.mark("widgets start")
         defer { Self.mark("widgets started") }
@@ -124,98 +215,143 @@ extension NCPanelTakeover {
         if options.widgets, !ScreenRecordingPermission.shared.isGranted {
             logger.log("Widgets are on, but Screen Recording isn't allowed — leaving them out", level: .warn, tag: "Panel")
         }
-        guard showsWidgets, let window else {
+        guard showsWidgets, window != nil else {
             if !widgets.isEmpty { widgets = [] }
             return
         }
-        Task { @MainActor [weak self] in
-            let (found, size) = await Self.offMain { (Self.widgetFrames(in: window), window.size()) }
-            guard let self, self.isActive, let current = self.window, CFEqual(current, window) else { return }
-            self.applyWidgets(found)
-            guard !self.widgets.isEmpty, let size else { return }
-            self.drawWidgets(in: window, size: size)
-        }
-    }
-
-    /// Runs AX work on the check queue, off the main thread.
-    private nonisolated static func offMain<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
-        await withCheckedContinuation { done in checkQueue.async { done.resume(returning: work()) } }
-    }
-
-    private func drawWidgets(in window: AXUIElement, size: CGSize) {
-        guard let target = Self.drawnOffScreen(windowSize: size, screens: Self.axScreens) else {
-            logger.log("No place to draw Notification Center's widgets unseen — leaving them out", level: .warn, tag: "Panel")
-            return
-        }
-        desiredOrigin = target
-        keepInPlace()
-        Self.mark("moved to draw widgets")
-        captureWidgets()
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+        let pictured = !widgets.isEmpty && widgets.allSatisfy { $0.image != nil }
+        scheduleCapture(after: NCWidgetCapturePolicy.firstCaptureDelay(allPictured: pictured))
+        let timer = Timer(timeInterval: NCWidgetCapturePolicy.interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.captureWidgets() }
         }
         RunLoop.main.add(timer, forMode: .common)
         widgetTimer = timer
+    }
+
+    /// Runs AX work on the check queue, off the main thread.
+    nonisolated static func offMain<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { done in checkQueue.async { done.resume(returning: work()) } }
+    }
+
+    private func scheduleCapture(after delay: Double, attempt: Int = 0) {
+        pendingCapture?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingCapture = nil
+            self?.captureWidgets(attempt: attempt)
+        }
+        pendingCapture = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Move the native window where it is drawn but unseen, once per opening; widgets render only
+    /// while part of it is on a screen.
+    private func drawForCapture() -> Bool {
+        if widgetsDrawn { return true }
+        // A click or a menu read has the window elsewhere for now.
+        guard desiredOrigin?.y == Self.parkedY else { return true }
+        guard let size = hostSize, let target = Self.drawnOffScreen(windowSize: size, screens: Self.axScreens) else {
+            logger.log("No place to draw Notification Center's widgets unseen — leaving them out", level: .warn, tag: "Panel")
+            return false
+        }
+        desiredOrigin = target
+        keepInPlace()
+        widgetsDrawn = true
+        Self.mark("moved to draw widgets")
         logger.log("Showing \(widgets.count) widget(s)", tag: "Panel")
+        return true
     }
 
     func stopWidgets() {
         widgetTimer?.invalidate()
         widgetTimer = nil
+        pendingCapture?.cancel()
+        pendingCapture = nil
         widgetElements = [:]
+        widgetsDrawn = false
+        widgetsReadThisOpening = false
+        widgetsMissingSince = nil
+        hostWindowNumber = nil
+        widgetSession += 1
     }
 
-    /// Retry when widgets move during capture; the old crop would show the wrong area.
-    func captureWidgets(retries: Int = 6) {
-        if Self.timing, ProcessInfo.processInfo.systemUptime < widgetCaptureHold {
-            FileHandle.standardError.write(Data("[widgets] capture held for \(Int((widgetCaptureHold - ProcessInfo.processInfo.systemUptime) * 1000)) ms more\n".utf8))
+    private func isCurrent(_ session: Int, _ window: AXUIElement) -> Bool {
+        guard isActive, showsWidgets, widgetSession == session, let current = self.window else { return false }
+        return CFEqual(current, window)
+    }
+
+    /// Takes new pictures and swaps in only those that are not blank and whose widget stayed put;
+    /// the rest keep what they show and are tried again shortly.
+    func captureWidgets(attempt: Int = 0) {
+        guard isActive, showsWidgets, let window else { return }
+        let wait = NCWidgetCapturePolicy.delay(now: ProcessInfo.processInfo.systemUptime, heldUntil: widgetCaptureHold)
+        if wait > 0 {
+            if Self.timing {
+                FileHandle.standardError.write(Data("[widgets] capture held for \(Int(wait * 1000)) ms more\n".utf8))
+            }
+            scheduleCapture(after: wait, attempt: attempt)
+            return
         }
-        guard isActive, ProcessInfo.processInfo.systemUptime >= widgetCaptureHold,
-              let window, let id = PrivateWindowAPI.windowID(for: window) else { return }
-        // Widget frames are read off the main thread: Notification Center answers slowly right
-        // after opening, and reading them here froze the opening animation.
-        let readFrames = { [weak self] () async -> Bool in
-            let found = await Self.offMain { Self.widgetFrames(in: window) }
-            guard let self, self.isActive, self.showsWidgets, let current = self.window, CFEqual(current, window)
-            else { return false }
-            self.applyWidgets(found)
-            return true
-        }
+        guard !capturingWidgets else { return }
+        capturingWidgets = true
+        let session = widgetSession
+        let lookup = widgetLookup
         Task { @MainActor [weak self] in
-            guard await readFrames(), let self else { return }
+            // Widget frames are read off the main thread: Notification Center answers slowly right
+            // after opening, and reading them here froze the opening animation.
+            let before = await Self.offMain { Self.readWidgets(in: window, lookup) }
+            guard let self else { return }
+            defer { self.capturingWidgets = false }
+            guard self.isCurrent(session, window) else { return }
+            self.applyWidgetRead(before)
+            if self.widgets.isEmpty {
+                // Right after opening, Notification Center may not list its widgets yet.
+                if let delay = NCWidgetCapturePolicy.retryDelay(attempt: attempt) {
+                    self.scheduleCapture(after: delay, attempt: attempt + 1)
+                }
+                return
+            }
+            guard self.drawForCapture(), let id = self.hostWindowID(window) else { return }
             let rects = Dictionary(self.widgets.map { ($0.id, $0.frameInWindow) }, uniquingKeysWith: { a, _ in a })
             let started = ProcessInfo.processInfo.systemUptime
             let images = await self.widgetCapture.capture(windowID: id, rects: rects)
             if Self.timing {
                 let ms = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
-                FileHandle.standardError.write(Data("[timing] widget capture \(ms) ms, \(images.count) of \(rects.count)\n".utf8))
+                FileHandle.standardError.write(Data("[timing] widget capture \(ms) ms, \(images.count) of \(rects.count), attempt \(attempt)\n".utf8))
             }
-            guard self.isActive, await readFrames() else { return }
-            let settled = self.widgets.allSatisfy { w in
-                rects[w.id].map { abs($0.minX - w.frameInWindow.minX) < 1 && abs($0.minY - w.frameInWindow.minY) < 1 } ?? false
-            }
-            if !settled, Self.timing {
-                FileHandle.standardError.write(Data("[widgets] capture dropped: widget moved meanwhile, \(retries) retries left\n".utf8))
-            }
-            guard settled else {
-                if retries > 0 {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                        self?.captureWidgets(retries: retries - 1)
-                    }
+            guard self.isCurrent(session, window) else { return }
+            let again = self.widgetLookup
+            let after = await Self.offMain { Self.readWidgets(in: window, again) }
+            guard self.isCurrent(session, window) else { return }
+            self.applyWidgetRead(after)
+            let frames = Dictionary(self.widgets.map { ($0.id, $0.frameInWindow) }, uniquingKeysWith: { a, _ in a })
+            let verdict = NCWidgetCapturePolicy.judge(captured: rects, pictured: Set(images.keys), framesNow: frames)
+            if !verdict.accepted.isEmpty {
+                var next = self.widgets
+                for i in next.indices where verdict.accepted.contains(next[i].id) {
+                    guard let image = images[next[i].id], let rect = rects[next[i].id] else { continue }
+                    next[i].image = image
+                    self.widgetCache.store(image, for: next[i].id, size: rect.size)
                 }
-                return
+                self.widgets = next
+                Self.mark("widget pictures in (\(verdict.accepted.count))")
             }
-            if images.count < rects.count {
-                self.logger.log("Captured \(images.count) of \(rects.count) widget(s)", level: .warn, tag: "Panel")
-            }
-            Self.mark("widget pictures in (\(images.count))")
-            for i in self.widgets.indices {
-                if let image = images[self.widgets[i].id] {
-                    self.widgets[i].image = image
-                    self.widgetImages[self.widgets[i].id] = image
+            guard verdict.retry else { return }
+            if let delay = NCWidgetCapturePolicy.retryDelay(attempt: attempt) {
+                if Self.timing {
+                    FileHandle.standardError.write(Data("[widgets] \(frames.count - verdict.accepted.count) blank or moved, retry in \(Int(delay * 1000)) ms\n".utf8))
                 }
+                self.scheduleCapture(after: delay, attempt: attempt + 1)
+            } else {
+                self.logger.log("Captured \(verdict.accepted.count) of \(frames.count) widget(s)", level: .warn, tag: "Panel")
             }
         }
+    }
+
+    /// The window server's ID for the host, asked once per opening.
+    private func hostWindowID(_ window: AXUIElement) -> CGWindowID? {
+        if let known = hostWindowNumber { return known }
+        hostWindowNumber = PrivateWindowAPI.windowID(for: window)
+        return hostWindowNumber
     }
 
     /// Forward a fractional click to the real widget, temporarily aligning the native panel under

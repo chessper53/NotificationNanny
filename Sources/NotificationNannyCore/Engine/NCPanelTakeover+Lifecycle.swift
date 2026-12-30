@@ -29,6 +29,9 @@ extension NCPanelTakeover {
         let screen = preferredScreen() ?? clockScreen ?? Self.screen(atAXPoint: origin) ?? NSScreen.main ?? NSScreen.screens[0]
         clockScreen = nil
         onBegin?()
+        stopWidgets()
+        // The remembered widgets show at once; the opening read then needn't look for them.
+        if !earlyShown { widgets = cachedWidgets() }
         refresh(now: true)
         // Keep the panel open while its position is dragged in Settings.
         router.otherWindows = { [weak self] in
@@ -143,7 +146,7 @@ extension NCPanelTakeover {
         sectionButtons = [:]
         editWidgetsButton = nil
         clearMenuButton = nil
-        lastShown = (snapshot, widgets)
+        lastShown = snapshot
         // Keep rows and widgets through the exit animation.
         DispatchQueue.main.asyncAfter(deadline: .now() + options.animation.outroDuration + 0.1) { [weak self] in
             guard let self, !self.isActive, !self.earlyShown else { return }
