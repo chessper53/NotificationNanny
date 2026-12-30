@@ -131,6 +131,13 @@ struct NCWidgetCapturePolicyTests {
         #expect(NCWidgetCapturePolicy.firstCaptureDelay(allPictured: false) == 0)
     }
 
+    /// A slow read from the last opening must not drop the first capture of this one.
+    @Test func captureFromAnEarlierOpening_doesntBlockTheNewOne() {
+        #expect(NCWidgetCapturePolicy.mayStartCapture(running: nil, session: 3))
+        #expect(NCWidgetCapturePolicy.mayStartCapture(running: 2, session: 3))
+        #expect(!NCWidgetCapturePolicy.mayStartCapture(running: 3, session: 3))
+    }
+
     @Test func heldCapture_waitsOutTheHold() {
         let wait = NCWidgetCapturePolicy.delay(now: 10, heldUntil: 10.4)
         #expect(abs(wait - 0.4) < 1e-9)

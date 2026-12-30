@@ -291,16 +291,16 @@ extension NCPanelTakeover {
             scheduleCapture(after: wait, attempt: attempt)
             return
         }
-        guard !capturingWidgets else { return }
-        capturingWidgets = true
         let session = widgetSession
+        guard NCWidgetCapturePolicy.mayStartCapture(running: capturingSession, session: session) else { return }
+        capturingSession = session
         let lookup = widgetLookup
         Task { @MainActor [weak self] in
             // Widget frames are read off the main thread: Notification Center answers slowly right
             // after opening, and reading them here froze the opening animation.
             let before = await Self.offMain { Self.readWidgets(in: window, lookup) }
             guard let self else { return }
-            defer { self.capturingWidgets = false }
+            defer { if self.capturingSession == session { self.capturingSession = nil } }
             guard self.isCurrent(session, window) else { return }
             self.applyWidgetRead(before)
             if self.widgets.isEmpty {

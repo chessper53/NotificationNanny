@@ -94,6 +94,12 @@ enum NCWidgetCapturePolicy {
         !restored || sameSize(pictureSize, newSize)
     }
 
+    /// One capture per opening at a time; a slow one left from an earlier opening doesn't block
+    /// the new opening's.
+    static func mayStartCapture(running: Int?, session: Int) -> Bool {
+        running != session
+    }
+
     static func firstCaptureDelay(allPictured: Bool) -> Double {
         allPictured ? afterOpening : 0
     }

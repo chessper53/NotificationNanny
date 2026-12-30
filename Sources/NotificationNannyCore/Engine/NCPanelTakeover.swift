@@ -110,7 +110,8 @@ final class NCPanelTakeover: ObservableObject {
     var widgetsDrawn = false
     /// Until the first widget read of an opening, the widgets shown are the remembered ones.
     var widgetsReadThisOpening = false
-    var capturingWidgets = false
+    /// The widget session whose capture is running.
+    var capturingSession: Int?
     var pendingCapture: DispatchWorkItem?
     private var permissionWatch: AnyCancellable?
     var widgetTimer: Timer?
