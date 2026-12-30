@@ -378,6 +378,11 @@
 "Resume NotificationNanny to run the check." = "Resume NotificationNanny to run the check.";
 "Allow Accessibility to run the check." = "Allow Accessibility to run the check.";
 "Unlock the screen to run the check." = "Unlock the screen to run the check.";
+"The test banner didn't appear, perhaps because a Focus is on. The check runs once more later." = "The test banner didn't appear, perhaps because a Focus is on. The check runs once more later.";
+"NotificationNanny was paused for screen sharing during the check. Run the check again after sharing." = "NotificationNanny was paused for screen sharing during the check. Run the check again after sharing.";
+"NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway.";
+"Stop sharing your screen to run the check." = "Stop sharing your screen to run the check.";
+"(check %@)" = "(check %@)";
 
 /* Keyword rules */
 "Keywords" = "Keywords";

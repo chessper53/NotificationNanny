@@ -32,14 +32,15 @@ extension NotificationRepositioner {
         expireTest(after: 5)
     }
 
-    /// Treats the banner titled `title` as a test of the All apps settings for `seconds`.
-    /// Returns false while another test is still running.
-    func beginTest(title: String, for seconds: Double) -> Bool {
+    /// Treats the banner whose text contains `title` as a test of the All apps settings for
+    /// `seconds`, or until `expireTest` or `endTest` when nil. Returns false while another test
+    /// is still running.
+    func beginTest(title: String, for seconds: Double?) -> Bool {
         guard testGroupID == nil else { return false }
         testGroupID = .some(nil)
         testBannerWindow = nil
         pendingTestTitle = title
-        expireTest(after: seconds)
+        if let seconds { expireTest(after: seconds) }
         return true
     }
 
@@ -51,7 +52,7 @@ extension NotificationRepositioner {
         pendingTestTitle = nil
     }
 
-    private func expireTest(after seconds: Double) {
+    func expireTest(after seconds: Double) {
         testExpiry?.cancel()
         let item = DispatchWorkItem { [weak self] in self?.endTest() }
         testExpiry = item

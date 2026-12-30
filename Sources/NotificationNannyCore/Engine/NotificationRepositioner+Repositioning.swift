@@ -5,7 +5,7 @@ import os
 private let log = Logger(subsystem: "com.notificationnanny", category: "repositioner")
 
 extension NotificationRepositioner {
-    private func stackIndex(for window: AXUIElement, baseTarget: RepositionTarget) -> Int {
+    func stackIndex(for window: AXUIElement, baseTarget: RepositionTarget) -> Int {
         guard let ncApp else { return 0 }
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,

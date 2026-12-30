@@ -378,6 +378,11 @@
 "Resume NotificationNanny to run the check." = "Reprenez NotificationNanny pour lancer la vérification.";
 "Allow Accessibility to run the check." = "Autorisez l’accès Accessibilité pour lancer la vérification.";
 "Unlock the screen to run the check." = "Déverrouillez l’écran pour lancer la vérification.";
+"The test banner didn't appear, perhaps because a Focus is on. The check runs once more later." = "La bannière test ne s’est pas affichée, peut-être parce qu’un mode de concentration est activé. La vérification sera relancée une fois plus tard.";
+"NotificationNanny was paused for screen sharing during the check. Run the check again after sharing." = "NotificationNanny était suspendu pendant le partage d’écran lors de la vérification. Relancez la vérification après le partage.";
+"NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny n’est pas autorisé à envoyer des notifications, la vérification automatique a donc été ignorée. Lancez l’autovérification pour tester quand même.";
+"Stop sharing your screen to run the check." = "Arrêtez le partage d’écran pour lancer la vérification.";
+"(check %@)" = "(vérification %@)";
 
 /* Keyword rules */
 "Keywords" = "Mots clés";

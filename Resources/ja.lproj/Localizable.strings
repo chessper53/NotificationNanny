@@ -378,6 +378,11 @@
 "Resume NotificationNanny to run the check." = "チェックを実行するには NotificationNanny を再開してください。";
 "Allow Accessibility to run the check." = "チェックを実行するにはアクセシビリティへのアクセスを許可してください。";
 "Unlock the screen to run the check." = "チェックを実行するには画面のロックを解除してください。";
+"The test banner didn't appear, perhaps because a Focus is on. The check runs once more later." = "テストバナーが表示されませんでした。集中モードがオンになっている可能性があります。後でもう一度だけチェックします。";
+"NotificationNanny was paused for screen sharing during the check. Run the check again after sharing." = "チェック中は画面共有のため NotificationNanny が一時停止していました。画面共有が終わってからもう一度チェックしてください。";
+"NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny は通知を送信できないため、自動チェックをスキップしました。それでも確認するにはセルフチェックを実行してください。";
+"Stop sharing your screen to run the check." = "チェックを実行するには画面共有を停止してください。";
+"(check %@)" = "（チェック %@）";
 
 /* Keyword rules */
 "Keywords" = "キーワード";

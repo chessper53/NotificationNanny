@@ -369,12 +369,18 @@ package enum TestNotification {
     package enum Route: Equatable {
         case notificationCenter(showsBanners: Bool)
         case script
+        /// Not posted: the app may not notify and the caller refused the script fallback.
+        case notSent
     }
 
     /// Posts with a known identifier so the caller can remove exactly this notification later.
+    /// Without `allowScript`, an app that may not notify posts nothing, since a Script Editor
+    /// notification can't be removed again.
     @MainActor
-    static func send(title: String, body: String, identifier: String, askPermission: Bool) async -> Route {
-        await dispatch(title: title, body: body, identifier: identifier, askPermission: askPermission)
+    static func send(title: String, body: String, identifier: String, askPermission: Bool,
+                     allowScript: Bool) async -> Route {
+        await dispatch(title: title, body: body, identifier: identifier, askPermission: askPermission,
+                       allowScript: allowScript)
     }
 
     static func removeDelivered(identifier: String) {
@@ -406,10 +412,11 @@ package enum TestNotification {
 
     @MainActor @discardableResult
     private static func dispatch(title: String, body: String, identifier: String = UUID().uuidString,
-                                 askPermission: Bool = true) async -> Route {
+                                 askPermission: Bool = true, allowScript: Bool = true) async -> Route {
         let script = "display notification \"\(escapeAS(body))\" with title \"\(escapeAS(title))\""
         // Native notifications require a bundle identifier; tests and swift run must use osascript.
         guard Bundle.main.bundleIdentifier != nil else {
+            guard allowScript else { return .notSent }
             run(script: script)
             return .script
         }
@@ -422,6 +429,7 @@ package enum TestNotification {
             authorized = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         }
         guard authorized else {
+            guard allowScript else { return .notSent }
             NannyLogger.shared.log("TestNotification: no notification permission, sent via osascript (shows as Script Editor)")
             run(script: script)
             return .script

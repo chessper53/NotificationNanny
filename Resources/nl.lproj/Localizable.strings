@@ -378,6 +378,11 @@
 "Resume NotificationNanny to run the check." = "Hervat NotificationNanny om de controle uit te voeren.";
 "Allow Accessibility to run the check." = "Sta toegang tot Toegankelijkheid toe om de controle uit te voeren.";
 "Unlock the screen to run the check." = "Ontgrendel het scherm om de controle uit te voeren.";
+"The test banner didn't appear, perhaps because a Focus is on. The check runs once more later." = "De testbanner verscheen niet, misschien omdat er een focus aan staat. De controle wordt later nog één keer uitgevoerd.";
+"NotificationNanny was paused for screen sharing during the check. Run the check again after sharing." = "NotificationNanny was tijdens de controle gepauzeerd vanwege schermdeling. Controleer opnieuw na het delen.";
+"NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny mag geen meldingen sturen, dus de automatische controle is overgeslagen. Voer de zelftest uit om toch te testen.";
+"Stop sharing your screen to run the check." = "Stop met schermdeling om de controle uit te voeren.";
+"(check %@)" = "(controle %@)";
 
 /* Keyword rules */
 "Keywords" = "Trefwoorden";

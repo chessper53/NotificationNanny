@@ -48,6 +48,13 @@ package enum SelfCheck {
         case bannersOff
         /// The Notification Center panel was open, which takes banners over.
         case panelOpen
+        /// An automatic check saw no banner, perhaps because of a Focus; it runs once more.
+        case bannerMissed
+        /// Screen sharing paused NotificationNanny, so macOS kept its banners.
+        case screenSharing
+        /// The app may not post notifications, and an automatic check never falls back to a
+        /// script.
+        case notificationsNotAllowed
     }
 
     package enum Outcome: Codable, Equatable, Sendable {
@@ -101,12 +108,33 @@ package enum SelfCheck {
         return previous != current
     }
 
+    /// Four hex digits that tell this run's banner apart from any other notification.
+    package static func makeToken() -> String {
+        String(format: "%04X", UInt16.random(in: .min ... .max))
+    }
+
+    /// The check's own banner: its title and this run's marker, sent by one of `senders`.
+    package static func isOwnBanner(description: String, sender: String?, title: String, marker: String,
+                                    senders: [String]) -> Bool {
+        guard description.contains(title), description.contains(marker),
+              let sender = sender?.trimmingCharacters(in: .whitespaces), !sender.isEmpty else { return false }
+        return senders.contains { $0.caseInsensitiveCompare(sender) == .orderedSame }
+    }
+
     /// Whether the banner lies inside the expected frame, allowing `tolerance` on every side.
     package static func frameMatches(_ actual: CGRect, expected: CGRect,
                                      tolerance: CGFloat = frameTolerance) -> Bool {
         let allowed = expected.insetBy(dx: -tolerance, dy: -tolerance)
         return abs(actual.minX - expected.minX) <= tolerance
             && actual.minY >= allowed.minY && actual.maxY <= allowed.maxY
+    }
+
+    /// A failure while screen sharing paused the app says nothing about the app.
+    package static func evaluate(_ o: Observation, expectedTitle: String, bannersAllowed: Bool?,
+                                 pausedByEnvironment: Bool, tolerance: CGFloat = frameTolerance) -> Outcome {
+        let outcome = evaluate(o, expectedTitle: expectedTitle, bannersAllowed: bannersAllowed, tolerance: tolerance)
+        if pausedByEnvironment, case .failed = outcome { return .inconclusive(.screenSharing) }
+        return outcome
     }
 
     package static func evaluate(_ o: Observation, expectedTitle: String, bannersAllowed: Bool?,
@@ -140,15 +168,16 @@ package enum SelfCheck {
 
     /// Why the check can't run now, or nil when it can.
     package enum Blocker: String, Sendable {
-        case disabled, snoozed, noAccessibility, screenAsleepOrLocked
+        case disabled, snoozed, noAccessibility, screenAsleepOrLocked, screenSharing
     }
 
     package static func blocker(enabled: Bool, snoozed: Bool, accessibility: Bool,
-                                screenAsleepOrLocked: Bool) -> Blocker? {
+                                screenAsleepOrLocked: Bool, pausedByEnvironment: Bool = false) -> Blocker? {
         if !enabled { return .disabled }
         if snoozed { return .snoozed }
         if !accessibility { return .noAccessibility }
         if screenAsleepOrLocked { return .screenAsleepOrLocked }
+        if pausedByEnvironment { return .screenSharing }
         return nil
     }
 
@@ -189,6 +218,9 @@ package struct SelfCheckResult: Codable, Equatable, Sendable {
         case .failed(.applied): what = customBanner ? "failed: custom banner not shown" : "failed: banner not moved to its place"
         case .inconclusive(.bannersOff): what = "inconclusive: banners may be off for the sender"
         case .inconclusive(.panelOpen): what = "inconclusive: Notification Center was open"
+        case .inconclusive(.bannerMissed): what = "inconclusive: did not see the test banner, will check again"
+        case .inconclusive(.screenSharing): what = "inconclusive: paused while screen sharing"
+        case .inconclusive(.notificationsNotAllowed): what = "inconclusive: notifications not allowed, skipped"
         }
         let f = ISO8601DateFormatter()
         return "\(what) on macOS \(os.version) (\(os.build)), v\(appVersion), \(trigger.rawValue), \(f.string(from: date))"
@@ -201,6 +233,8 @@ package struct SelfCheckStore {
         package static let lastOS = "selfCheckLastOS"
         package static let lastResult = "selfCheckLastResult"
         package static let pending = "selfCheckPending"
+        package static let missRetried = "selfCheckMissRetried"
+        package static let rearmed = "selfCheckRearmed"
     }
 
     let defaults: UserDefaults
@@ -221,16 +255,36 @@ package struct SelfCheckStore {
     package var pending: Bool {
         get { defaults.bool(forKey: Key.pending) }
         nonmutating set {
-            if newValue { defaults.set(true, forKey: Key.pending) } else { defaults.removeObject(forKey: Key.pending) }
+            setFlag(newValue, Key.pending)
         }
+    }
+
+    /// The automatic check for this release already used its one retry after a missing banner.
+    package var missRetried: Bool {
+        get { defaults.bool(forKey: Key.missRetried) }
+        nonmutating set { setFlag(newValue, Key.missRetried) }
+    }
+
+    /// The automatic check for this release was already armed again after an unusable run.
+    package var rearmed: Bool {
+        get { defaults.bool(forKey: Key.rearmed) }
+        nonmutating set { setFlag(newValue, Key.rearmed) }
     }
 
     /// Records the running release and returns whether a check is due for it.
     @discardableResult
     package func noteLaunch(on current: OSRelease) -> Bool {
-        if SelfCheck.osChanged(previous: lastOS, current: current) { pending = true }
+        if SelfCheck.osChanged(previous: lastOS, current: current) {
+            pending = true
+            missRetried = false
+            rearmed = false
+        }
         if lastOS != current { lastOS = current }
         return pending
+    }
+
+    private func setFlag(_ value: Bool, _ key: String) {
+        if value { defaults.set(true, forKey: key) } else { defaults.removeObject(forKey: key) }
     }
 
     private func decode<T: Decodable>(_ key: String) -> T? {

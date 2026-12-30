@@ -38,9 +38,9 @@ extension NotificationRepositioner {
 
     /// Close a banner or clear its collapsed stack without moving the shared host.
     /// Returns false only if a live banner offers no close action; an absent banner counts as
-    /// closed.
+    /// closed. Without `allowClearAll`, a banner collapsed into a stack is left alone.
     @discardableResult
-    func closeBanner(id: String, reason: String) -> Bool {
+    func closeBanner(id: String, reason: String, allowClearAll: Bool = true) -> Bool {
         guard let ncApp else { return false }
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
@@ -50,7 +50,7 @@ extension NotificationRepositioner {
                 // Collapsed stacks offer Clear All instead of Close; accept every system
                 // translation.
                 let closed = banner.performCustomAction(namedAnyOf: NCActionNames.close)
-                    || banner.performCustomAction(namedAnyOf: NCActionNames.clearAll)
+                    || (allowClearAll && banner.performCustomAction(namedAnyOf: NCActionNames.clearAll))
                 if closed { closedBannerIDs.insert(id) }
                 logger.log("\(reason) — \(closed ? "closed the banner" : "banner has no Close action")",
                            level: closed ? .info : .warn, tag: "Banner")

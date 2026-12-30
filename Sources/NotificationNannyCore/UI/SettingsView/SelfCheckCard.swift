@@ -95,6 +95,12 @@ struct SelfCheckCard: View {
             return "The test banner didn't appear. Notifications may be off for NotificationNanny."
         case .inconclusive(.panelOpen):
             return "Notification Center was open during the check. Close it and run the check again."
+        case .inconclusive(.bannerMissed):
+            return "The test banner didn't appear, perhaps because a Focus is on. The check runs once more later."
+        case .inconclusive(.screenSharing):
+            return "NotificationNanny was paused for screen sharing during the check. Run the check again after sharing."
+        case .inconclusive(.notificationsNotAllowed):
+            return "NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway."
         }
     }
 
@@ -104,6 +110,7 @@ struct SelfCheckCard: View {
         case .snoozed: return "Resume NotificationNanny to run the check."
         case .noAccessibility: return "Allow Accessibility to run the check."
         case .screenAsleepOrLocked: return "Unlock the screen to run the check."
+        case .screenSharing: return "Stop sharing your screen to run the check."
         }
     }
 }

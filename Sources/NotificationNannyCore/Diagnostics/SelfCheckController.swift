@@ -2,8 +2,9 @@ import Combine
 import Foundation
 
 /// Decides when the self check runs and keeps its last result.
-/// An automatic check runs at most once per macOS change and waits for a moment the app is on,
-/// not snoozed, allowed Accessibility, attached to Notification Center and the screen is awake.
+/// An automatic check runs once per macOS change, with at most one retry, and waits for a moment
+/// the app is on, not snoozed or paused, allowed Accessibility, attached to Notification Center
+/// and the screen is awake.
 @MainActor
 package final class SelfCheckController: ObservableObject {
     package struct Environment {
@@ -12,6 +13,7 @@ package final class SelfCheckController: ObservableObject {
         var hasAccessibility: () -> Bool
         var isAttached: () -> Bool
         var screenAsleepOrLocked: () -> Bool
+        var isPausedByEnvironment: () -> Bool
         var currentOS: () -> OSRelease
         var appVersion: () -> String
         var schedule: (TimeInterval, @escaping @MainActor () -> Void) -> Void
@@ -62,7 +64,8 @@ package final class SelfCheckController: ObservableObject {
     package var blocker: SelfCheck.Blocker? {
         SelfCheck.blocker(enabled: env.isEnabled(), snoozed: env.isSnoozed(),
                           accessibility: env.hasAccessibility(),
-                          screenAsleepOrLocked: env.screenAsleepOrLocked())
+                          screenAsleepOrLocked: env.screenAsleepOrLocked(),
+                          pausedByEnvironment: env.isPausedByEnvironment())
     }
 
     /// Runs a check now; returns why it couldn't start, or nil.
@@ -99,6 +102,20 @@ package final class SelfCheckController: ObservableObject {
         }
     }
 
+    /// Makes the automatic check due again after a run that proved nothing, at most once.
+    private func rearm() {
+        guard !store.rearmed else { return }
+        store.rearmed = true
+        armAgain()
+    }
+
+    /// Due again from the next opportunity on, such as a wake, an unlock or the next launch.
+    private func armAgain() {
+        isDue = true
+        store.pending = true
+        logger.log("Self check will run again at the next opportunity", tag: "SelfCheck")
+    }
+
     private func start(_ trigger: SelfCheck.Trigger) {
         isRunning = true
         if trigger == .osUpdate {
@@ -111,10 +128,26 @@ package final class SelfCheckController: ObservableObject {
         env.run(trigger) { [weak self] result in
             guard let self else { return }
             self.isRunning = false
+            var result = result
             if case .failed = result.outcome, let blocker = self.blocker {
                 // Turned off, snoozed or locked during the check: the failure says nothing.
                 self.logger.log("Self check discarded: \(blocker.rawValue) during the check", tag: "SelfCheck")
+                if trigger == .osUpdate { self.rearm() }
                 return
+            }
+            switch (trigger, result.outcome) {
+            case (.osUpdate, .failed(.sawBanner)) where !self.store.missRetried:
+                // A Focus hides the banner without a trace, so only a second miss counts.
+                self.store.missRetried = true
+                result.outcome = .inconclusive(.bannerMissed)
+                self.armAgain()
+            case (.osUpdate, .inconclusive(.screenSharing)):
+                self.rearm()
+            case (.manual, .passed), (.manual, .inconclusive):
+                self.isDue = false
+                self.store.pending = false
+            default:
+                break
             }
             self.lastResult = result
             self.store.lastResult = result

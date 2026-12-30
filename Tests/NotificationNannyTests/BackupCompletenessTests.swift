@@ -9,6 +9,7 @@ struct BackupCompletenessTests {
     private static let notInBackups: Set<String> = [
         "snoozedUntil", "lastBinaryMtime",
         SelfCheckStore.Key.lastOS, SelfCheckStore.Key.lastResult, SelfCheckStore.Key.pending,
+        SelfCheckStore.Key.missRetried, SelfCheckStore.Key.rearmed,
     ]
 
     private func makeSettings() -> (AppSettings, UserDefaults, String) {

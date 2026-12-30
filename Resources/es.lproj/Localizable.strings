@@ -378,6 +378,11 @@
 "Resume NotificationNanny to run the check." = "Reanuda NotificationNanny para ejecutar la comprobación.";
 "Allow Accessibility to run the check." = "Permite el acceso de Accesibilidad para ejecutar la comprobación.";
 "Unlock the screen to run the check." = "Desbloquea la pantalla para ejecutar la comprobación.";
+"The test banner didn't appear, perhaps because a Focus is on. The check runs once more later." = "El banner de prueba no apareció, quizá porque hay un modo de concentración activado. La comprobación se repetirá una vez más adelante.";
+"NotificationNanny was paused for screen sharing during the check. Run the check again after sharing." = "NotificationNanny estaba en pausa por la compartición de pantalla durante la comprobación. Vuelve a comprobar cuando termines de compartir.";
+"NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny no puede enviar notificaciones, así que se omitió la comprobación automática. Ejecuta la autocomprobación para probar de todos modos.";
+"Stop sharing your screen to run the check." = "Deja de compartir la pantalla para ejecutar la comprobación.";
+"(check %@)" = "(comprobación %@)";
 
 /* Keyword rules */
 "Keywords" = "Palabras clave";
