@@ -78,13 +78,6 @@ struct NotificationCenterTabView: View {
                 .padding(.leading, 12)
                 SettingsNote("Widgets are drawn by their own apps, so NotificationNanny can only show them as live pictures of the real ones. That needs Screen Recording. Leave this off and widgets are simply left out.")
                     .padding(.leading, 12)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                    LocalizedText("Widgets are in beta and can make Notification Center slower to open for now.")
-                }
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.orange)
-                .padding(.leading, 12)
                 if settings.customNotificationCenterCover || settings.customNotificationCenterWidgets {
                     Divider()
                     permissionRow

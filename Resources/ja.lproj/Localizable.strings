@@ -198,7 +198,6 @@
 "A row of apps above the list; click one to see only its notifications." = "リストの上にアプリが並びます。クリックすると、そのアプリの通知だけを表示します。";
 "Widgets" = "ウィジェット";
 "Widgets are drawn by their own apps, so NotificationNanny can only show them as live pictures of the real ones. That needs Screen Recording. Leave this off and widgets are simply left out." = "ウィジェットはそれぞれのアプリが描画するため、NotificationNanny は本物のウィジェットのライブ画像としてしか表示できません。それには画面収録が必要です。オフのままにすると、ウィジェットは表示されません。";
-"Widgets are in beta and can make Notification Center slower to open for now." = "ウィジェットはベータ版で、現時点では通知センターを開くのが遅くなることがあります。";
 "Show widgets" = "ウィジェットを表示";
 "Screen Recording is allowed" = "画面収録が許可されています";
 "Screen Recording isn't allowed yet" = "画面収録はまだ許可されていません";
