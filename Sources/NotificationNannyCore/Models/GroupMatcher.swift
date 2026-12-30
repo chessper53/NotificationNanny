@@ -88,6 +88,15 @@ package enum GroupMatcher {
         return groups.filter { $0.id != target.id && !hasKeywords($0) && $0.appNames.contains(app) }.map(\.id)
     }
 
+    /// The apps `group` gives up when its keywords become `keywords`: once it has none it is
+    /// matched by app alone, and an app another such group already holds stays there.
+    package static func appsReleased<G: NotificationMatchingGroup>(by group: G, settingKeywords keywords: [String]?,
+                                                                   in groups: [G]) -> [String] {
+        guard hasKeywords(group), activeKeywords(keywords).isEmpty else { return [] }
+        let held = Set(groups.filter { $0.id != group.id && !hasKeywords($0) }.flatMap(\.appNames))
+        return group.appNames.filter(held.contains)
+    }
+
     /// Words typed into one field, split at commas; nil when none are left, as stored.
     package static func keywords(fromField field: String) -> [String]? {
         let separators = CharacterSet(charactersIn: ",，、;\n")

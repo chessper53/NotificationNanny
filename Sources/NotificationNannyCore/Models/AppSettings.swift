@@ -654,6 +654,17 @@ package final class AppSettings: ObservableObject {
         appGroups = updated
     }
 
+    /// Keeps each app in one group matched by app alone; see `GroupMatcher.appsReleased`.
+    func setKeywords(_ keywords: [String]?, forGroup groupID: UUID) {
+        guard let i = appGroups.firstIndex(where: { $0.id == groupID }) else { return }
+        var updated = appGroups
+        let released = Set(GroupMatcher.appsReleased(by: updated[i], settingKeywords: keywords, in: updated))
+        updated[i].keywords = keywords
+        updated[i].appNames.removeAll { released.contains($0) }
+        guard updated != appGroups else { return }
+        appGroups = updated
+    }
+
     func removeApp(_ appName: String, fromGroup groupID: UUID) {
         guard let i = appGroups.firstIndex(where: { $0.id == groupID }),
               appGroups[i].appNames.contains(appName) else { return }
@@ -731,6 +742,17 @@ package final class AppSettings: ObservableObject {
             updated[i].appNames.sort { $0.localizedStandardCompare($1) == .orderedAscending }
         }
         soundGroups = updated
+    }
+
+    /// Keeps each app in one sound group matched by app alone; see `GroupMatcher.appsReleased`.
+    func setKeywords(_ keywords: [String]?, forSoundGroup groupID: UUID) {
+        let released = soundGroup(by: groupID).map {
+            Set(GroupMatcher.appsReleased(by: $0, settingKeywords: keywords, in: soundGroups))
+        } ?? []
+        updateSoundGroup(groupID) { group in
+            group.keywords = keywords
+            group.appNames.removeAll { released.contains($0) }
+        }
     }
 
     func removeApp(_ appName: String, fromSoundGroup groupID: UUID) {

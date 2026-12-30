@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 @testable import NotificationNannyCore
@@ -213,5 +214,66 @@ struct KeywordGroupSettingsTests {
         let fresh = make()
         #expect(fresh.group(by: g)?.keywords == ["urgent"])
         #expect(fresh.group(by: g)?.hidesBanners == true)
+    }
+
+    // MARK: Removing the last keyword
+
+    /// Slack stays in Chat, the app only group that had it first; the former keyword group keeps
+    /// only Mail.
+    @Test func lastKeywordRemoved_leavesEachAppInOneAppOnlyGroup() {
+        let (s, _) = makeSettings()
+        let chat = s.addGroup(name: "Chat")
+        s.addApp("Slack", toGroup: chat)
+        let deploys = s.addGroup(name: "Deploys")
+        s.setKeywords(["deploy"], forGroup: deploys)
+        s.addApp("Slack", toGroup: deploys)
+        s.addApp("Mail", toGroup: deploys)
+        s.setKeywords(nil, forGroup: deploys)
+        #expect(s.group(by: chat)?.appNames == ["Slack"])
+        #expect(s.group(by: deploys)?.appNames == ["Mail"])
+        #expect(s.group(by: deploys)?.keywords == nil)
+        let owners = s.appGroups.filter { !GroupMatcher.hasKeywords($0) && $0.appNames.contains("Slack") }
+        #expect(owners.map(\.id) == [chat])
+    }
+
+    @Test func removingOneOfSeveralKeywords_keepsTheApps() {
+        let (s, _) = makeSettings()
+        let chat = s.addGroup(name: "Chat")
+        s.addApp("Slack", toGroup: chat)
+        let deploys = s.addGroup(name: "Deploys")
+        s.setKeywords(["deploy", "build"], forGroup: deploys)
+        s.addApp("Slack", toGroup: deploys)
+        s.setKeywords(["build"], forGroup: deploys)
+        #expect(s.group(by: deploys)?.appNames == ["Slack"])
+    }
+
+    @Test func lastSoundKeywordRemoved_leavesEachAppInOneAppOnlyGroup() {
+        let (s, _) = makeSettings()
+        let chat = s.addSoundGroup(name: "Chat")
+        s.addApp("Slack", toSoundGroup: chat)
+        let deploys = s.addSoundGroup(name: "Deploys")
+        s.setKeywords(["deploy"], forSoundGroup: deploys)
+        s.addApp("Slack", toSoundGroup: deploys)
+        s.addApp("Mail", toSoundGroup: deploys)
+        s.setKeywords(nil, forSoundGroup: deploys)
+        #expect(s.soundGroup(by: chat)?.appNames == ["Slack"])
+        #expect(s.soundGroup(by: deploys)?.appNames == ["Mail"])
+    }
+
+    /// The editor writes only on an edit; setting the stored words again changes nothing.
+    @Test func unchangedKeywords_dontWrite() {
+        let (s, _) = makeSettings()
+        let g = s.addGroup(name: "Deploys")
+        s.setKeywords(["deploy"], forGroup: g)
+        let sound = s.addSoundGroup(name: "Deploys")
+        s.setKeywords(["deploy"], forSoundGroup: sound)
+        var writes = 0
+        let a = s.$appGroups.dropFirst().sink { _ in writes += 1 }
+        let b = s.$soundGroups.dropFirst().sink { _ in writes += 1 }
+        s.setKeywords(["deploy"], forGroup: g)
+        s.setKeywords(["deploy"], forSoundGroup: sound)
+        #expect(writes == 0)
+        a.cancel()
+        b.cancel()
     }
 }

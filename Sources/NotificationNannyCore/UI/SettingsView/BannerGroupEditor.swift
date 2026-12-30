@@ -39,7 +39,7 @@ struct BannerGroupEditor: View {
             VStack(alignment: .leading, spacing: 14) {
                 appsCard(group)
                 GroupKeywordsCard(keywords: group.keywords, hasApps: !group.appNames.isEmpty) { words in
-                    update { $0.keywords = words }
+                    settings.setKeywords(words, forGroup: groupID)
                 }
                 hideCard(group)
                 // A hidden banner shows nothing, so the cards about its look are left out.

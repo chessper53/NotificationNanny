@@ -88,7 +88,7 @@ struct SoundGroupEditor: View {
                                onAdd: { settings.addApp($0, toSoundGroup: group.id) },
                                onRemove: { settings.removeApp($0, fromSoundGroup: group.id) })
                 GroupKeywordsCard(keywords: group.keywords, hasApps: !group.appNames.isEmpty) { words in
-                    settings.updateSoundGroup(groupID) { $0.keywords = words }
+                    settings.setKeywords(words, forSoundGroup: groupID)
                 }
                 SoundPickerCard(current: group.sound, showsFollow: true,
                                 playing: playing?.0, volume: playing?.1 ?? 1,
