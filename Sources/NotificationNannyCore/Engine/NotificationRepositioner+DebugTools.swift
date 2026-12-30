@@ -29,11 +29,33 @@ extension NotificationRepositioner {
         let groupLabel = groupID.map { "group \($0.uuidString.prefix(8))" } ?? "default"
         logger.log("Test notification sent — \(groupLabel), observing=\(isObserving)", tag: "Test")
         pendingTestTitle = TestNotification.send()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-            self?.testGroupID = nil
-            self?.testBannerWindow = nil
-            self?.pendingTestTitle = nil
-        }
+        expireTest(after: 5)
+    }
+
+    /// Treats the banner titled `title` as a test of the All apps settings for `seconds`.
+    /// Returns false while another test is still running.
+    func beginTest(title: String, for seconds: Double) -> Bool {
+        guard testGroupID == nil else { return false }
+        testGroupID = .some(nil)
+        testBannerWindow = nil
+        pendingTestTitle = title
+        expireTest(after: seconds)
+        return true
+    }
+
+    func endTest() {
+        testExpiry?.cancel()
+        testExpiry = nil
+        testGroupID = nil
+        testBannerWindow = nil
+        pendingTestTitle = nil
+    }
+
+    private func expireTest(after seconds: Double) {
+        testExpiry?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.endTest() }
+        testExpiry = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
     }
 
     package func sendBurstTest(count: Int) {

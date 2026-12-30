@@ -60,6 +60,11 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
             UNUserNotificationCenter.current().delegate = NotificationDisplayDelegate.shared
         }
         Task { @MainActor [weak self] in self?.autoEnableLoginItemIfNeeded() }
+        let env = ProcessInfo.processInfo.environment
+        // Scripted runs post their own notifications; a check would get in their way.
+        if Bundle.main.bundleIdentifier != nil, env["NN_E2E_DIRECTORY"] == nil, env["NN_LAB"] != "1" {
+            repositioner.startSelfCheckAfterLaunch()
+        }
         setupStatusItem()
         observePermission()
         observeColorPanelActivation()
@@ -123,6 +128,10 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
         // Use the current localization bundle so language changes apply without relaunching.
         let loc = LocalizationManager.shared
 
+        if let warning = repositioner.selfCheck.warning {
+            addSelfCheckWarning(to: menu, version: warning.os.version, loc: loc)
+        }
+
         if settings.isSnoozed, let until = settings.snoozedUntil {
             let format = loc.string("Resume (paused until %@)")
             let item = NSMenuItem(
@@ -162,6 +171,36 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
 
         statusItem?.menu = menu
         statusItem?.button?.performClick(nil)
+    }
+
+    private func addSelfCheckWarning(to menu: NSMenu, version: String, loc: LocalizationManager) {
+        let header = NSMenuItem(title: String(format: loc.string("NotificationNanny may not work on macOS %@"), version),
+                                action: #selector(openSettingsFromMenu), keyEquivalent: "")
+        header.target = self
+        header.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        menu.addItem(header)
+        let running = repositioner.selfCheck.isRunning
+        let again = NSMenuItem(title: loc.string(running ? "Checking…" : "Run Check Again"),
+                               action: running ? nil : #selector(runSelfCheckFromMenu), keyEquivalent: "")
+        again.target = self
+        again.indentationLevel = 1
+        menu.addItem(again)
+        let report = NSMenuItem(title: loc.string("Report a Bug…"),
+                                action: #selector(reportSelfCheckFromMenu), keyEquivalent: "")
+        report.target = self
+        report.indentationLevel = 1
+        menu.addItem(report)
+        menu.addItem(.separator())
+    }
+
+    @objc private func runSelfCheckFromMenu() {
+        repositioner.selfCheck.runNow()
+    }
+
+    @objc private func reportSelfCheckFromMenu() {
+        let version = repositioner.selfCheck.lastResult?.os.version ?? OSRelease.current.version
+        Diagnostics.openBugReport(settings: settings, repositioner: repositioner, launchAtLogin: launchAtLogin,
+                                  title: "Bug: self check failed on macOS \(version)")
     }
 
     private static let menuTimeFormatter: DateFormatter = {

@@ -650,6 +650,10 @@ package final class NotificationRepositioner: ObservableObject {
     var testGroupID: UUID?? = nil
     var testBannerWindow: AXUIElement? = nil
     var pendingTestTitle: String? = nil
+    var testExpiry: DispatchWorkItem?
+    /// The self check in progress; see NotificationRepositioner+SelfCheck.
+    var selfCheckRun: SelfCheckRun?
+    package private(set) lazy var selfCheck: SelfCheckController = makeSelfCheckController()
 
     let customBannerManager = CustomBannerManager()
 
