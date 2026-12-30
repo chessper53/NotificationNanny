@@ -138,13 +138,9 @@ extension NCPanelTakeover {
 
     private func pruneHistoryIfNeeded(_ value: NCPanelSnapshot) {
         guard pruneOldNotifications() else { return }
-        let rowsByApp = Dictionary(grouping: value.sections.flatMap { $0.groups }.flatMap(\.rows),
-                                   by: \.appName)
-        for rows in rowsByApp.values where rows.count > 25 {
-            for row in rows.dropFirst(25) {
-                guard let element = rowElements[row.id] else { continue }
-                _ = element.performCustomAction(namedAnyOf: NCActionNames.close.union(NCActionNames.clearAll))
-            }
+        for row in NCHistoryPruning.rowsToClose(in: value) {
+            guard let element = rowElements[row.id] else { continue }
+            _ = element.performCustomAction(namedAnyOf: NCActionNames.close.union(NCActionNames.clearAll))
         }
     }
 
