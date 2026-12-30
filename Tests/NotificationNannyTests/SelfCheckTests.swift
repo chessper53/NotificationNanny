@@ -402,6 +402,19 @@ struct SelfCheckSchedulingTests {
         #expect(fake.scheduled.isEmpty)
     }
 
+    @Test func automaticRetry_waitsForAWakeNotASettingsChange() {
+        let fake = Fake()
+        fake.outcome = .failed(.sawBanner)
+        let c = fake.afterUpdate()
+        c.launch()
+        fake.fireScheduled()
+        #expect(c.lastResult?.outcome == .inconclusive(.bannerMissed))
+        c.opportunity()
+        #expect(fake.scheduled.isEmpty)
+        c.opportunity(fresh: true)
+        #expect(fake.scheduled.count == 1)
+    }
+
     @Test func manualMiss_failsAtOnce() {
         let fake = Fake()
         fake.outcome = .failed(.sawBanner)

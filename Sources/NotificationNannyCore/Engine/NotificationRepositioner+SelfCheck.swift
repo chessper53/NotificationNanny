@@ -64,10 +64,10 @@ extension NotificationRepositioner {
         check.watch($isObserving.removeDuplicates())
         check.watch($hasAccessibilityPermission.removeDuplicates())
         let workspace = NSWorkspace.shared.notificationCenter
-        check.watch(workspace.publisher(for: NSWorkspace.screensDidWakeNotification))
-        check.watch(workspace.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification))
+        check.watch(workspace.publisher(for: NSWorkspace.screensDidWakeNotification), fresh: true)
+        check.watch(workspace.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification), fresh: true)
         check.watch(DistributedNotificationCenter.default()
-            .publisher(for: Notification.Name("com.apple.screenIsUnlocked")))
+            .publisher(for: Notification.Name("com.apple.screenIsUnlocked")), fresh: true)
         check.launch()
     }
 

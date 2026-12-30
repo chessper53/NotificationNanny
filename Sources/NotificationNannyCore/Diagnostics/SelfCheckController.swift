@@ -30,6 +30,9 @@ package final class SelfCheckController: ObservableObject {
     private(set) var isDue = false
     private(set) var isScheduled = false
     private var loggedBlocker: SelfCheck.Blocker?
+    /// A retry waits for a wake, an unlock or the next launch, so a settings change while a
+    /// Focus is still on can't use it up.
+    private var waitsForFreshStart = false
     private var cancellables = Set<AnyCancellable>()
 
     init(store: SelfCheckStore, environment: Environment, logger: NannyLogger) {
@@ -48,16 +51,18 @@ package final class SelfCheckController: ObservableObject {
         considerAutomaticCheck()
     }
 
-    /// Something changed that may let a waiting automatic check run.
-    package func opportunity() {
+    /// Something changed that may let a waiting automatic check run; `fresh` for a wake or an
+    /// unlock.
+    package func opportunity(fresh: Bool = false) {
+        if fresh { waitsForFreshStart = false }
         considerAutomaticCheck()
     }
 
     /// Calls `opportunity` whenever `publisher` fires.
-    package func watch<P: Publisher>(_ publisher: P) where P.Failure == Never {
+    package func watch<P: Publisher>(_ publisher: P, fresh: Bool = false) where P.Failure == Never {
         publisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.opportunity() }
+            .sink { [weak self] _ in self?.opportunity(fresh: fresh) }
             .store(in: &cancellables)
     }
 
@@ -83,7 +88,7 @@ package final class SelfCheckController: ObservableObject {
     }
 
     private func considerAutomaticCheck() {
-        guard isDue, !isScheduled, !isRunning else { return }
+        guard isDue, !isScheduled, !isRunning, !waitsForFreshStart else { return }
         if let blocker {
             if loggedBlocker != blocker {
                 loggedBlocker = blocker
@@ -141,6 +146,7 @@ package final class SelfCheckController: ObservableObject {
                 self.store.missRetried = true
                 result.outcome = .inconclusive(.bannerMissed)
                 self.armAgain()
+                self.waitsForFreshStart = true
             case (.osUpdate, .inconclusive(.screenSharing)):
                 self.rearm()
             case (.manual, .passed), (.manual, .inconclusive):
