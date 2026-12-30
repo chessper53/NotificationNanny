@@ -359,7 +359,9 @@ package enum TestNotification {
     static func send() -> String {
         let stamp = Int(Date().timeIntervalSince1970) % 100000
         let title = "Test #\(stamp)"
-        Task { @MainActor in await dispatch(title: title, body: "Thank you for using NotificationNanny!") }
+        Task { @MainActor in
+            await dispatch(title: title, body: LocalizationManager.shared.string("Thank you for using NotificationNanny!"))
+        }
         return title
     }
 

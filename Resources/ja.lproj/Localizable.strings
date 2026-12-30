@@ -24,6 +24,9 @@
 "Updating via Homebrew…" = "Homebrew でアップデート中…";
 "Relaunch to apply changes" = "変更を適用するには再起動してください";
 "Update failed" = "アップデートに失敗しました";
+"v%@ is available" = "v%@ が利用可能です";
+"Updated to v%@" = "v%@ にアップデートしました";
+"v%@ available. Click to update." = "v%@ が利用可能です。クリックしてアップデート。";
 
 /* Shared controls */
 "Horizontal" = "横";
@@ -35,11 +38,22 @@
 "Save" = "保存";
 "Send" = "送信";
 "Send Test Notification" = "テスト通知を送信";
+"Test Notification" = "テスト通知";
+"Thank you for using NotificationNanny!" = "NotificationNanny をご利用いただきありがとうございます!";
 
 /* Position tab */
 "Choose where banners appear. Drag the banner on the preview. It matches your real screen exactly." = "バナーを表示する場所を選びます。プレビュー上のバナーをドラッグしてください。プレビューは実際の画面と同じです。";
 "Default Position" = "デフォルトの位置";
 "Auto" = "自動";
+"Top Left" = "左上";
+"Top Center" = "中央上";
+"Top Right" = "右上";
+"Middle Left" = "左中央";
+"Middle Center" = "中央";
+"Middle Right" = "右中央";
+"Bottom Left" = "左下";
+"Bottom Center" = "中央下";
+"Bottom Right" = "右下";
 
 /* Banner tab */
 "Default Scale" = "デフォルトの拡大率";
@@ -62,6 +76,26 @@
 "Color" = "色";
 "Test" = "テスト";
 "px" = "px";
+"Blur Text" = "テキストをぼかす";
+"Always blur" = "常にぼかす";
+"Never blur" = "ぼかさない";
+"Red" = "レッド";
+"Orange" = "オレンジ";
+"Yellow" = "イエロー";
+"Green" = "グリーン";
+"Teal" = "ティール";
+"Blue" = "ブルー";
+"Purple" = "パープル";
+"Pink" = "ピンク";
+"White" = "ホワイト";
+"Black" = "ブラック";
+"Fade" = "フェード";
+"Scale animation" = "スケール";
+"Bounce" = "バウンド";
+"Drop" = "ドロップ";
+"Slide" = "スライド";
+"Rise" = "上昇";
+"Swing" = "スイング";
 
 
 /* Exception groups */
@@ -73,6 +107,10 @@
 "Default" = "デフォルト";
 "Assigned Apps" = "割り当てたアプリ";
 "No apps seen yet. Receive a notification from any app and it will appear here." = "まだアプリがありません。いずれかのアプリから通知が届くと、ここに表示されます。";
+"Filter" = "絞り込む";
+"No apps match your filter." = "フィルタに一致するアプリはありません。";
+"in “%@”" = "「%@」に所属";
+"Assigning this app here will move it out of this group." = "ここに割り当てると、このアプリはこのグループから外れます。";
 
 /* Presets tab */
 "Save and switch between named configurations. Presets capture your full setup including per-app rules." = "名前を付けた設定を保存して切り替えられます。プリセットにはアプリごとのルールを含むすべての設定が保存されます。";
@@ -81,6 +119,8 @@
 "Done" = "完了";
 "Replace your current exception groups?" = "現在の例外グループを置き換えますか?";
 "Apply Preset" = "プリセットを適用";
+"Applied!" = "適用しました!";
+"“%@” was saved with a different set of exception groups. Applying it replaces your current groups, and this can't be undone." = "「%@」は別の例外グループの構成で保存されています。適用すると現在のグループが置き換えられ、元に戻せません。";
 
 /* General tab */
 "App-wide settings for startup, timing, and notification behaviour. These apply globally and are not affected by presets or per-app rules." = "起動、タイミング、通知の動作に関するアプリ全体の設定です。すべてに適用され、プリセットやアプリごとのルールの影響を受けません。";
@@ -111,6 +151,7 @@
 "Placement & safety" = "配置と安全";
 "Send to the screen with the cursor" = "ポインタのある画面に表示";
 "Don't move Notification Center" = "通知センターは移動しない";
+"When on, Notification Center opens on the screen whose clock you click. When off, it always moves to the screen your banners go to, and on a smaller screen than the one it opened on, its bottom is cut off." = "オンにすると、通知センターはクリックした時計のある画面で開きます。オフにすると、常にバナーと同じ画面に移動し、開いた画面より小さい画面では下部が切れて表示されます。";
 "Don't move desktop widgets" = "デスクトップのウィジェットは移動しない";
 "Hold banners while display is asleep" = "ディスプレイのスリープ中はバナーを保留";
 "Reset All Settings" = "すべての設定をリセット";
@@ -193,6 +234,7 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "時計をクリックしたとき、通知センターのパネルの代わりに NotificationNanny 独自のリストを表示できます。通知は通知センターに残ります。これは同じ通知の別の表示で、ここでの操作はすべて通知センターに反映されます。";
 "Notification Center" = "通知センター";
 "Use NotificationNanny's Notification Center" = "NotificationNanny の通知センターを使用";
+"Automatically remove notifications older than the 25 newest" = "最新の25件より古い通知を自動的に削除";
 "List" = "リスト";
 "App filter above your notifications" = "通知の上にアプリのフィルタを表示";
 "A row of apps above the list; click one to see only its notifications." = "リストの上にアプリが並びます。クリックすると、そのアプリの通知だけを表示します。";

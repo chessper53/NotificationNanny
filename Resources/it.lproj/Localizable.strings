@@ -24,6 +24,9 @@
 "Updating via Homebrew…" = "Aggiornamento tramite Homebrew…";
 "Relaunch to apply changes" = "Riavvia per applicare le modifiche";
 "Update failed" = "Aggiornamento non riuscito";
+"v%@ is available" = "v%@ è disponibile";
+"Updated to v%@" = "Aggiornato a v%@";
+"v%@ available. Click to update." = "v%@ disponibile. Fai clic per aggiornare.";
 
 /* Shared controls */
 "Horizontal" = "Orizzontale";
@@ -35,11 +38,22 @@
 "Save" = "Salva";
 "Send" = "Invia";
 "Send Test Notification" = "Invia notifica di prova";
+"Test Notification" = "Notifica di prova";
+"Thank you for using NotificationNanny!" = "Grazie per aver scelto NotificationNanny!";
 
 /* Position tab */
 "Choose where banners appear. Drag the banner on the preview. It matches your real screen exactly." = "Scegli dove appaiono i banner. Trascina il banner nell'anteprima. Corrisponde esattamente al tuo schermo.";
 "Default Position" = "Posizione predefinita";
 "Auto" = "Auto";
+"Top Left" = "In alto a sinistra";
+"Top Center" = "In alto al centro";
+"Top Right" = "In alto a destra";
+"Middle Left" = "Al centro a sinistra";
+"Middle Center" = "Al centro";
+"Middle Right" = "Al centro a destra";
+"Bottom Left" = "In basso a sinistra";
+"Bottom Center" = "In basso al centro";
+"Bottom Right" = "In basso a destra";
 
 /* Banner tab */
 "Default Scale" = "Scala predefinita";
@@ -62,6 +76,26 @@
 "Color" = "Colore";
 "Test" = "Prova";
 "px" = "px";
+"Blur Text" = "Sfoca testo";
+"Always blur" = "Sfoca sempre";
+"Never blur" = "Non sfocare mai";
+"Red" = "Rosso";
+"Orange" = "Arancione";
+"Yellow" = "Giallo";
+"Green" = "Verde";
+"Teal" = "Verde acqua";
+"Blue" = "Blu";
+"Purple" = "Viola";
+"Pink" = "Rosa";
+"White" = "Bianco";
+"Black" = "Nero";
+"Fade" = "Dissolvenza";
+"Scale animation" = "Scala";
+"Bounce" = "Rimbalzo";
+"Drop" = "Caduta";
+"Slide" = "Scorrimento";
+"Rise" = "Salita";
+"Swing" = "Oscillazione";
 
 
 /* Exception groups */
@@ -73,6 +107,10 @@
 "Default" = "Predefinito";
 "Assigned Apps" = "App assegnate";
 "No apps seen yet. Receive a notification from any app and it will appear here." = "Ancora nessuna app rilevata. Ricevi una notifica da qualsiasi app e comparirà qui.";
+"Filter" = "Filtra";
+"No apps match your filter." = "Nessuna app corrisponde al filtro.";
+"in “%@”" = "in «%@»";
+"Assigning this app here will move it out of this group." = "Assegnando qui questa app, verrà tolta da questo gruppo.";
 
 /* Presets tab */
 "Save and switch between named configurations. Presets capture your full setup including per-app rules." = "Salva e passa tra configurazioni con nome. Le preimpostazioni memorizzano l'intera configurazione, incluse le regole per app.";
@@ -81,6 +119,8 @@
 "Done" = "Fine";
 "Replace your current exception groups?" = "Sostituire i gruppi di eccezioni attuali?";
 "Apply Preset" = "Applica preimpostazione";
+"Applied!" = "Applicato!";
+"“%@” was saved with a different set of exception groups. Applying it replaces your current groups, and this can't be undone." = "«%@» è stato salvato con altri gruppi di eccezioni. Applicandolo sostituirai i gruppi attuali, e non si potrà annullare.";
 
 /* General tab */
 "App-wide settings for startup, timing, and notification behaviour. These apply globally and are not affected by presets or per-app rules." = "Impostazioni generali per avvio, tempistiche e comportamento delle notifiche. Si applicano globalmente e non sono influenzate da preimpostazioni o regole per app.";
@@ -111,6 +151,7 @@
 "Placement & safety" = "Posizionamento e sicurezza";
 "Send to the screen with the cursor" = "Invia allo schermo con il cursore";
 "Don't move Notification Center" = "Non spostare il Centro Notifiche";
+"When on, Notification Center opens on the screen whose clock you click. When off, it always moves to the screen your banners go to, and on a smaller screen than the one it opened on, its bottom is cut off." = "Se attivo, il Centro Notifiche si apre sullo schermo di cui fai clic sull'orologio. Se disattivo, viene sempre spostato sullo schermo dei tuoi banner e, su uno schermo più piccolo di quello in cui si è aperto, la parte inferiore viene tagliata.";
 "Don't move desktop widgets" = "Non spostare i widget della scrivania";
 "Hold banners while display is asleep" = "Trattieni i banner mentre lo schermo è in stop";
 "Reset All Settings" = "Reimposta tutte le impostazioni";
@@ -193,6 +234,7 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "NotificationNanny può mostrare il proprio elenco quando fai clic sull'orologio, al posto del Centro Notifiche. Le tue notifiche restano nel Centro Notifiche: questa è un'altra vista, e tutto ciò che fai qui viene inoltrato lì.";
 "Notification Center" = "Centro Notifiche";
 "Use NotificationNanny's Notification Center" = "Usa il Centro Notifiche di NotificationNanny";
+"Automatically remove notifications older than the 25 newest" = "Rimuovi automaticamente le notifiche più vecchie delle 25 più recenti";
 "List" = "Elenco";
 "App filter above your notifications" = "Filtro per app sopra le notifiche";
 "A row of apps above the list; click one to see only its notifications." = "Una riga di app sopra l'elenco; fai clic su una per vedere solo le sue notifiche.";

@@ -243,7 +243,7 @@ struct GroupAppPicker: View {
                 Text(appName).font(.caption).lineLimit(1)
                 Spacer(minLength: 4)
                 if let currentOwner {
-                    Text(loc.string("in") + " \"\(currentOwner)\"")
+                    Text(String(format: loc.string("in “%@”"), currentOwner))
                         .font(.caption2).foregroundStyle(Color.nannyNote).lineLimit(1)
                         .help(loc.string("Assigning this app here will move it out of this group."))
                 }

@@ -120,7 +120,7 @@ package struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
-                            .help("v\(newer) available. Click to update.")
+                            .help(String(format: loc.string("v%@ available. Click to update."), newer))
                         } else {
                             Text("v\(appVersion)")
                                 .font(.caption2)
@@ -268,7 +268,7 @@ package struct SettingsView: View {
             VStack(alignment: .leading, spacing: 1) {
                 switch brewUpdater.state {
                 case .idle:
-                    Text("v\(version) is available")
+                    Text(String(format: loc.string("v%@ is available"), version))
                         .font(.callout.weight(.semibold))
                 case .running:
                     LocalizedText("Updating via Homebrew…")
@@ -280,7 +280,7 @@ package struct SettingsView: View {
                             .lineLimit(1)
                     }
                 case .succeeded:
-                    Text("Updated to v\(version)")
+                    Text(String(format: loc.string("Updated to v%@"), version))
                         .font(.callout.weight(.semibold))
                     LocalizedText("Relaunch to apply changes")
                         .font(.caption2).foregroundStyle(.secondary)

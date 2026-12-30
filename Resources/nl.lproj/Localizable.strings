@@ -24,6 +24,9 @@
 "Updating via Homebrew…" = "Bijwerken via Homebrew…";
 "Relaunch to apply changes" = "Start opnieuw om wijzigingen toe te passen";
 "Update failed" = "Bijwerken mislukt";
+"v%@ is available" = "v%@ is beschikbaar";
+"Updated to v%@" = "Bijgewerkt naar v%@";
+"v%@ available. Click to update." = "v%@ beschikbaar. Klik om bij te werken.";
 
 /* Shared controls */
 "Horizontal" = "Horizontaal";
@@ -35,11 +38,22 @@
 "Save" = "Bewaar";
 "Send" = "Verstuur";
 "Send Test Notification" = "Verstuur testmelding";
+"Test Notification" = "Testmelding";
+"Thank you for using NotificationNanny!" = "Bedankt voor het gebruiken van NotificationNanny!";
 
 /* Position tab */
 "Choose where banners appear. Drag the banner on the preview. It matches your real screen exactly." = "Kies waar banners verschijnen. Sleep de banner in de voorvertoning. Die komt precies overeen met je echte scherm.";
 "Default Position" = "Standaardpositie";
 "Auto" = "Automatisch";
+"Top Left" = "Linksboven";
+"Top Center" = "Midden boven";
+"Top Right" = "Rechtsboven";
+"Middle Left" = "Midden links";
+"Middle Center" = "Midden";
+"Middle Right" = "Midden rechts";
+"Bottom Left" = "Linksonder";
+"Bottom Center" = "Midden onder";
+"Bottom Right" = "Rechtsonder";
 
 /* Banner tab */
 "Default Scale" = "Standaardschaal";
@@ -62,6 +76,26 @@
 "Color" = "Kleur";
 "Test" = "Test";
 "px" = "px";
+"Blur Text" = "Vervaag tekst";
+"Always blur" = "Altijd vervagen";
+"Never blur" = "Nooit vervagen";
+"Red" = "Rood";
+"Orange" = "Oranje";
+"Yellow" = "Geel";
+"Green" = "Groen";
+"Teal" = "Blauwgroen";
+"Blue" = "Blauw";
+"Purple" = "Paars";
+"Pink" = "Roze";
+"White" = "Wit";
+"Black" = "Zwart";
+"Fade" = "Vervagen";
+"Scale animation" = "Schalen";
+"Bounce" = "Stuiteren";
+"Drop" = "Vallen";
+"Slide" = "Schuiven";
+"Rise" = "Stijgen";
+"Swing" = "Zwaaien";
 
 
 /* Exception groups */
@@ -73,6 +107,10 @@
 "Default" = "Standaard";
 "Assigned Apps" = "Toegewezen apps";
 "No apps seen yet. Receive a notification from any app and it will appear here." = "Nog geen apps gezien. Zodra een app een melding stuurt, verschijnt die hier.";
+"Filter" = "Filter";
+"No apps match your filter." = "Geen apps komen overeen met je filter.";
+"in “%@”" = "in ‘%@’";
+"Assigning this app here will move it out of this group." = "Als je deze app hier toewijst, wordt hij uit deze groep gehaald.";
 
 /* Presets tab */
 "Save and switch between named configurations. Presets capture your full setup including per-app rules." = "Bewaar configuraties met een naam en wissel ertussen. Een voorinstelling bevat al je instellingen, ook de regels per app.";
@@ -81,6 +119,8 @@
 "Done" = "Gereed";
 "Replace your current exception groups?" = "Je huidige uitzonderingsgroepen vervangen?";
 "Apply Preset" = "Pas voorinstelling toe";
+"Applied!" = "Toegepast!";
+"“%@” was saved with a different set of exception groups. Applying it replaces your current groups, and this can't be undone." = "‘%@’ is bewaard met andere uitzonderingsgroepen. Als je hem toepast, worden je huidige groepen vervangen. Dit kan niet ongedaan worden gemaakt.";
 
 /* General tab */
 "App-wide settings for startup, timing, and notification behaviour. These apply globally and are not affected by presets or per-app rules." = "Instellingen voor de hele app: opstarten, timing en gedrag van meldingen. Ze gelden overal en veranderen niet door voorinstellingen of regels per app.";
@@ -111,6 +151,7 @@
 "Placement & safety" = "Plaatsing en veiligheid";
 "Send to the screen with the cursor" = "Toon op het scherm met de aanwijzer";
 "Don't move Notification Center" = "Verplaats Berichtencentrum niet";
+"When on, Notification Center opens on the screen whose clock you click. When off, it always moves to the screen your banners go to, and on a smaller screen than the one it opened on, its bottom is cut off." = "Aan: Berichtencentrum opent op het scherm waarvan je op de klok klikt. Uit: het gaat altijd naar het scherm van je banners, en op een kleiner scherm dan waar het opende, valt de onderkant weg.";
 "Don't move desktop widgets" = "Verplaats bureaubladwidgets niet";
 "Hold banners while display is asleep" = "Houd banners vast als het scherm slaapt";
 "Reset All Settings" = "Herstel alle instellingen";
@@ -193,6 +234,7 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "NotificationNanny kan een eigen lijst tonen als je op de klok klikt, in plaats van het paneel van Berichtencentrum. Je meldingen blijven in Berichtencentrum: dit is een andere weergave ervan, en alles wat je hier doet, gaat daarheen terug.";
 "Notification Center" = "Berichtencentrum";
 "Use NotificationNanny's Notification Center" = "Gebruik Berichtencentrum van NotificationNanny";
+"Automatically remove notifications older than the 25 newest" = "Verwijder automatisch meldingen ouder dan de 25 nieuwste";
 "List" = "Lijst";
 "App filter above your notifications" = "Appfilter boven je meldingen";
 "A row of apps above the list; click one to see only its notifications." = "Een rij apps boven de lijst; klik op een app om alleen de meldingen daarvan te zien.";

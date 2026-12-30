@@ -69,6 +69,63 @@ struct LocalizationTests {
         #expect(Self.specifiers("%2$@ of %1$d, 100%%") == ["1$d", "2$@"])
     }
 
+    /// Literals that stay English on purpose: the small and large A glyphs of the size slider.
+    private static let untranslatedLiterals: Set<String> = ["A"]
+
+    /// MenuBarContent is not shown anywhere; the menu bar uses the settings window instead.
+    private static let skippedFiles: Set<String> = ["MenuBarContent.swift"]
+
+    /// Calls and argument labels whose first string literal is looked up as a key.
+    private static let keyedLiteral: NSRegularExpression = {
+        let calls = ["Text", "Button", "Toggle", "Label", "TextField", "Picker", "Section",
+                     "LocalizedText", "LocalizedMarkdownText", "SettingsCardHeader", "SettingsNote",
+                     "SettingsToggleRow", "toggleRow", "section", "sidebarItem"]
+        let labels = ["title", "help", "note", "detail", "label", "zeroLabel", "defaultHelp", "newTitle"]
+        let callees = calls.map { #"\b"# + $0 } + [#"\.help"#, #"\bloc\.string"#]
+            + labels.map { #"\b"# + $0 + "Key:" }
+        let prefix = "(?:" + callees.joined(separator: "|") + ")"
+        return try! NSRegularExpression(pattern: prefix + #"\s*\(?\s*"((?:[^"\\]|\\.)*)""#)
+    }()
+
+    @Test func uiLiteralsAreEnglishKeys() throws {
+        let english = Set(try Self.strings("en").keys)
+        let ui = Self.resources.deletingLastPathComponent()
+            .appendingPathComponent("Sources/NotificationNannyCore/UI")
+        let files = try #require(FileManager.default.enumerator(at: ui, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" && !Self.skippedFiles.contains($0.lastPathComponent) }
+        #expect(files.count > 10)
+
+        var checked = 0
+        var missing: [String] = []
+        for file in files {
+            let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() {
+                let range = NSRange(line.startIndex..., in: line)
+                for match in Self.keyedLiteral.matches(in: line, range: range) {
+                    let literal = String(line[Range(match.range(at: 1), in: line)!])
+                        .replacingOccurrences(of: #"\""#, with: "\"")
+                    // Interpolated literals resolve to format keys this scan cannot rebuild.
+                    if literal.isEmpty || literal.contains(#"\("#) { continue }
+                    checked += 1
+                    if !english.contains(literal) && !Self.untranslatedLiterals.contains(literal) {
+                        missing.append("\(file.lastPathComponent):\(index + 1) \(literal)")
+                    }
+                }
+            }
+        }
+        #expect(checked > 100)
+        #expect(missing == [])
+    }
+
+    @Test func tableLabelsAreEnglishKeys() throws {
+        let english = Set(try Self.strings("en").keys)
+        let labels = (SettingsColors.presets + SettingsColors.textPresets).map(\.0)
+            + BannerAnimation.allCases.map(\.labelKey)
+            + NotificationPosition.allCases.map(\.label)
+        #expect(labels.filter { !english.contains($0) } == [])
+    }
+
     @Test func pickerLanguagesMatchBundles() throws {
         let picker = AppLanguage.allCases.filter { $0 != .system }.map(\.rawValue).sorted()
         #expect(picker == Self.languages)

@@ -24,6 +24,9 @@
 "Updating via Homebrew…" = "Updating via Homebrew…";
 "Relaunch to apply changes" = "Relaunch to apply changes";
 "Update failed" = "Update failed";
+"v%@ is available" = "v%@ is available";
+"Updated to v%@" = "Updated to v%@";
+"v%@ available. Click to update." = "v%@ available. Click to update.";
 
 /* Shared controls */
 "Horizontal" = "Horizontal";
@@ -35,11 +38,22 @@
 "Save" = "Save";
 "Send" = "Send";
 "Send Test Notification" = "Send Test Notification";
+"Test Notification" = "Test Notification";
+"Thank you for using NotificationNanny!" = "Thank you for using NotificationNanny!";
 
 /* Position tab */
 "Choose where banners appear. Drag the banner on the preview. It matches your real screen exactly." = "Choose where banners appear. Drag the banner on the preview. It matches your real screen exactly.";
 "Default Position" = "Default Position";
 "Auto" = "Auto";
+"Top Left" = "Top Left";
+"Top Center" = "Top Center";
+"Top Right" = "Top Right";
+"Middle Left" = "Middle Left";
+"Middle Center" = "Middle Center";
+"Middle Right" = "Middle Right";
+"Bottom Left" = "Bottom Left";
+"Bottom Center" = "Bottom Center";
+"Bottom Right" = "Bottom Right";
 
 /* Banner tab */
 "Default Scale" = "Default Scale";
@@ -62,6 +76,26 @@
 "Color" = "Color";
 "Test" = "Test";
 "px" = "px";
+"Blur Text" = "Blur Text";
+"Always blur" = "Always blur";
+"Never blur" = "Never blur";
+"Red" = "Red";
+"Orange" = "Orange";
+"Yellow" = "Yellow";
+"Green" = "Green";
+"Teal" = "Teal";
+"Blue" = "Blue";
+"Purple" = "Purple";
+"Pink" = "Pink";
+"White" = "White";
+"Black" = "Black";
+"Fade" = "Fade";
+"Scale animation" = "Scale";
+"Bounce" = "Bounce";
+"Drop" = "Drop";
+"Slide" = "Slide";
+"Rise" = "Rise";
+"Swing" = "Swing";
 
 
 /* Exception groups */
@@ -73,6 +107,10 @@
 "Default" = "Default";
 "Assigned Apps" = "Assigned Apps";
 "No apps seen yet. Receive a notification from any app and it will appear here." = "No apps seen yet. Receive a notification from any app and it will appear here.";
+"Filter" = "Filter";
+"No apps match your filter." = "No apps match your filter.";
+"in “%@”" = "in “%@”";
+"Assigning this app here will move it out of this group." = "Assigning this app here will move it out of this group.";
 
 /* Presets tab */
 "Save and switch between named configurations. Presets capture your full setup including per-app rules." = "Save and switch between named configurations. Presets capture your full setup including per-app rules.";
@@ -81,6 +119,8 @@
 "Done" = "Done";
 "Replace your current exception groups?" = "Replace your current exception groups?";
 "Apply Preset" = "Apply Preset";
+"Applied!" = "Applied!";
+"“%@” was saved with a different set of exception groups. Applying it replaces your current groups, and this can't be undone." = "“%@” was saved with a different set of exception groups. Applying it replaces your current groups, and this can't be undone.";
 
 /* General tab */
 "App-wide settings for startup, timing, and notification behaviour. These apply globally and are not affected by presets or per-app rules." = "App-wide settings for startup, timing, and notification behaviour. These apply globally and are not affected by presets or per-app rules.";
@@ -111,6 +151,7 @@
 "Placement & safety" = "Placement & safety";
 "Send to the screen with the cursor" = "Send to the screen with the cursor";
 "Don't move Notification Center" = "Don't move Notification Center";
+"When on, Notification Center opens on the screen whose clock you click. When off, it always moves to the screen your banners go to, and on a smaller screen than the one it opened on, its bottom is cut off." = "When on, Notification Center opens on the screen whose clock you click. When off, it always moves to the screen your banners go to, and on a smaller screen than the one it opened on, its bottom is cut off.";
 "Don't move desktop widgets" = "Don't move desktop widgets";
 "Hold banners while display is asleep" = "Hold banners while display is asleep";
 "Reset All Settings" = "Reset All Settings";
@@ -193,6 +234,7 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there.";
 "Notification Center" = "Notification Center";
 "Use NotificationNanny's Notification Center" = "Use NotificationNanny's Notification Center";
+"Automatically remove notifications older than the 25 newest" = "Automatically remove notifications older than the 25 newest";
 "List" = "List";
 "App filter above your notifications" = "App filter above your notifications";
 "A row of apps above the list; click one to see only its notifications." = "A row of apps above the list; click one to see only its notifications.";

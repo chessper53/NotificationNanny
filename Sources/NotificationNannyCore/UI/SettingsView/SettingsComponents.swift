@@ -163,10 +163,16 @@ struct AnimationChip: View {
     let animation: BannerAnimation
     let selected: Bool
     let action: () -> Void
+    @ObservedObject private var loc = LocalizationManager.shared
 
     var body: some View {
-        ChoiceChip(title: animation.label, systemImage: animation.iconName, selected: selected, action: action)
+        ChoiceChip(title: loc.string(animation.labelKey), systemImage: animation.iconName, selected: selected, action: action)
     }
+}
+
+extension BannerAnimation {
+    /// The key "Scale" names the size setting, which translates as a size rather than a motion.
+    var labelKey: String { self == .scale ? "Scale animation" : label }
 }
 
 /// One choice in a grid of them, its icon before it: an animation, a sound.

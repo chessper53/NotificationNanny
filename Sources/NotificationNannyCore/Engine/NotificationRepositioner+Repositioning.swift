@@ -238,8 +238,8 @@ extension NotificationRepositioner {
                                   body: $0.body, appIcon: NSApp.applicationIconImage)
                 } ?? BannerContent(
                     appName: "NotificationNanny",
-                    title: "Test Notification",
-                    body: "Thank you for using NotificationNanny!",
+                    title: LocalizationManager.shared.string("Test Notification"),
+                    body: LocalizationManager.shared.string("Thank you for using NotificationNanny!"),
                     appIcon: NSApp.applicationIconImage
                 )
             }
