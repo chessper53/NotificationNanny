@@ -71,20 +71,7 @@ extension NotificationRepositioner {
             body = body.trimmingCharacters(in: .whitespacesAndNewlines)
             return (text, body)
         }
-        return Self.heuristicSplit(content)
-    }
-
-    private static func heuristicSplit(_ content: String) -> (String, String) {
-        let lines = content.components(separatedBy: "\n").filter { !$0.isEmpty }
-        if lines.count > 1 {
-            return (lines.first ?? content, lines.dropFirst().joined(separator: "\n"))
-        }
-        let singleLine = lines.first ?? content
-        if let lastComma = singleLine.range(of: ", ", options: .backwards) {
-            return (String(singleLine[singleLine.startIndex..<lastComma.lowerBound]),
-                    String(singleLine[lastComma.upperBound...]))
-        }
-        return (singleLine, "")
+        return BannerTextSplit.heuristic(content)
     }
 
     func lookupIcon(for appName: String) -> NSImage? {
