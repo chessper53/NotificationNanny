@@ -60,7 +60,7 @@ jobs:
           - name: Notification Center panel and widgets
             filter: 'NotificationNannyTests\.(ClockClickQueueTests|ClockHitAreaTests|NCActionNamesTests|NCHistoryPruningTests|NCMenuFilterTests|NCMenuTickTests|NCPanelModelTests|NCPanelOffsetTests|NCWidgetPlacementTests|WidgetBlankTests)'
           - name: diagnostics and system
-            filter: 'NotificationNannyTests\.(AppIconCacheTests|AppNameFromDescriptionTests|AXIntegrationTests|AXStringTests|CrashDiagnosticsTests|InstalledAppIndexLocalizedNameTests|LocalizationTests|LogPrivacyTests|NannyLoggerTests|PrivacyAccessTests)'
+            filter: 'NotificationNannyTests\.(AppIconCacheTests|AppNameFromDescriptionTests|AXIntegrationTests|AXStringTests|CrashDiagnosticsTests|InstalledAppIndexLocalizedNameTests|LocalizationTests|LogPrivacyTests|NannyLoggerTests|PrivacyAccessTests|SelfCheckEvaluationTests|SelfCheckFrameToleranceTests|SelfCheckOSChangeTests|SelfCheckSchedulingTests)'
     steps:
       - uses: actions/checkout@v7
 
