@@ -85,12 +85,8 @@ extension NotificationRepositioner {
                 )
                 let scaledWidth = t.bannerSize.width * scale
                 let widthDelta = scaledWidth - t.bannerSize.width
-                let anchoredX: CGFloat
-                switch t.placement.position {
-                case .topRight, .middleRight, .bottomRight:    anchoredX = bannerAXOrigin.x - widthDelta
-                case .topCenter, .middleCenter, .bottomCenter: anchoredX = bannerAXOrigin.x - widthDelta / 2
-                default:                                        anchoredX = bannerAXOrigin.x
-                }
+                let anchoredX = BannerAnchoring.anchoredX(bannerAXOrigin.x, widthDelta: widthDelta,
+                                                          position: t.placement.position)
                 customBannerManager.move(key: CFHash(window),
                                          axTopLeft: CGPoint(x: anchoredX, y: bannerAXOrigin.y),
                                          width: scaledWidth,
@@ -228,12 +224,8 @@ extension NotificationRepositioner {
                 let widthDelta = scaledWidth - info.bannerSize.width
                 let bannerAXOrigin = CGPoint(x: info.windowOrigin.x + info.bannerOffsetInWindow.x,
                                              y: info.windowOrigin.y + info.bannerOffsetInWindow.y)
-                let anchoredX: CGFloat
-                switch info.placement.position {
-                case .topRight, .middleRight, .bottomRight:    anchoredX = bannerAXOrigin.x - widthDelta
-                case .topCenter, .middleCenter, .bottomCenter: anchoredX = bannerAXOrigin.x - widthDelta / 2
-                default:                                        anchoredX = bannerAXOrigin.x
-                }
+                let anchoredX = BannerAnchoring.anchoredX(bannerAXOrigin.x, widthDelta: widthDelta,
+                                                          position: info.placement.position)
                 customBannerManager.move(key: key, axTopLeft: CGPoint(x: anchoredX, y: bannerAXOrigin.y),
                                          width: scaledWidth, height: info.bannerSize.height * scale)
                 scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
@@ -268,15 +260,8 @@ extension NotificationRepositioner {
                     y: info.windowOrigin.y + info.bannerOffsetInWindow.y
                 )
 
-                let anchoredX: CGFloat
-                switch info.placement.position {
-                case .topRight, .middleRight, .bottomRight:
-                    anchoredX = bannerAXOrigin.x - widthDelta
-                case .topCenter, .middleCenter, .bottomCenter:
-                    anchoredX = bannerAXOrigin.x - widthDelta / 2
-                default:
-                    anchoredX = bannerAXOrigin.x
-                }
+                let anchoredX = BannerAnchoring.anchoredX(bannerAXOrigin.x, widthDelta: widthDelta,
+                                                          position: info.placement.position)
                 let finalAXOrigin = CGPoint(x: anchoredX, y: bannerAXOrigin.y)
 
                 let capturedEl = bannerEl
