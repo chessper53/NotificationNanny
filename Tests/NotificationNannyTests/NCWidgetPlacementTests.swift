@@ -52,3 +52,27 @@ struct WidgetBlankTests {
         #expect(!WidgetCapture.isBlank(drawn))
     }
 }
+
+@Suite("Widget capture crops")
+struct WidgetCropTests {
+    /// Left half one colour, right half with a shape in it, at twice the points.
+    private func capture() -> CGImage {
+        let c = CGContext(data: nil, width: 128, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.setFillColor(gray: 0.3, alpha: 1)
+        c.fill(CGRect(x: 0, y: 0, width: 128, height: 64))
+        c.setFillColor(gray: 0.9, alpha: 1)
+        c.fill(CGRect(x: 80, y: 10, width: 30, height: 30))
+        return c.makeImage()!
+    }
+
+    @Test func blankWidget_isLeftOut() {
+        let area = CGRect(x: 100, y: 200, width: 64, height: 32)
+        let rects = ["blank": CGRect(x: 100, y: 200, width: 32, height: 32),
+                     "drawn": CGRect(x: 132, y: 200, width: 32, height: 32)]
+        let crops = WidgetCapture.crops(of: capture(), area: area, scale: 2, rects: rects)
+        #expect(Array(crops.keys) == ["drawn"])
+        #expect(crops["drawn"]?.size == CGSize(width: 32, height: 32))
+        #expect(crops["drawn"]?.image.width == 64)
+    }
+}
