@@ -40,11 +40,6 @@
 Click the bell icon in your menu bar and grant Accessibility permission. Update later with
 `brew update && brew upgrade --cask notificationnanny`.
 
-If you installed before 8.0.5 and `brew update` shows an error for this tap, run this once:
-
-    git -C "$(brew --repo chessper53/notificationnanny)" fetch origin
-    git -C "$(brew --repo chessper53/notificationnanny)" reset --hard origin/main
-
 **Manually**
 
 1. Download the [latest release](https://github.com/chessper53/NotificationNanny/releases/latest) and open the zip.
