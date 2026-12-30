@@ -141,7 +141,7 @@ struct SoundGroupTests {
         NotificationSounds(logger: NannyLogger()) { recorder.played.append(($0, $1)) }
     }
 
-    private func soundFor(_ app: String) -> (sound: String, volume: Double)? {
+    private func soundFor(_ app: String, _ id: String) -> (sound: String, volume: Double)? {
         ["Slack", "Teams"].contains(app) ? ("Glass", 0.6) : nil
     }
 

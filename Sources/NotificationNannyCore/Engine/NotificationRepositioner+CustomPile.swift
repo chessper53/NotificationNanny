@@ -116,13 +116,16 @@ extension NotificationRepositioner {
             let element: AXUIElement
             let name: String?
             let testGroup: UUID??
+            /// The test's group or the one matched by app and text; nil for All apps.
+            let group: UUID?
             let size: CGSize
             /// Read for arrivals and banners in use; others keep what their overlay shows.
             let content: BannerContent?
         }
         let now = ProcessInfo.processInfo.systemUptime
         let items: [Item] = banners(in: window).compactMap { ref in
-            guard let id = ref.id, !closedBannerIDs.contains(id), !expiredBannerIDs.contains(id) else { return nil }
+            guard let id = ref.id, !closedBannerIDs.contains(id), !expiredBannerIDs.contains(id),
+                  !isHiddenByGroup(ref, in: window) else { return nil }
             let el = ref.element
             let description = el.stringAttribute("AXAttributedDescription") ?? ""
             let isTest = testGroupID != nil && pendingTestTitle.map { description.contains($0) } == true
@@ -134,18 +137,17 @@ extension NotificationRepositioner {
             size.width = overlayWidth(for: id, reading: size.width, now: now)
             let measured = (content ?? shown).map { overlayContentHeight(for: id, content: $0, width: size.width) }
             size.height = Self.overlayHeight(reading: size.height, contentHeight: measured)
-            return Item(id: id, element: el, name: name,
-                        testGroup: isTest ? testGroupID : nil, size: size, content: content)
+            let testGroup = isTest ? testGroupID : nil
+            return Item(id: id, element: el, name: name, testGroup: testGroup,
+                        group: testGroup ?? groupID(ofBanner: el, id: id, appName: name),
+                        size: size, content: content)
         }
         func scale(_ item: Item) -> CGFloat {
-            CGFloat(item.testGroup.map { settings.effectiveBannerScale(forGroupID: $0) }
-                    ?? settings.effectiveBannerScale(for: item.name))
+            CGFloat(settings.effectiveBannerScale(forGroupID: item.group))
         }
 
         func exit(_ item: Item) -> Double {
-            let animation = item.testGroup.map { settings.effectiveBannerAnimation(forGroupID: $0) }
-                ?? settings.effectiveBannerAnimation(for: item.name)
-            return animation.spec.outroDuration + Self.overlayFadeOut
+            settings.effectiveBannerAnimation(forGroupID: item.group).spec.outroDuration + Self.overlayFadeOut
         }
 
         // Keep leaving overlays' slots until their exit animation ends; see PileOrder.
@@ -170,17 +172,11 @@ extension NotificationRepositioner {
         // Separate app placements only when all banners are custom; native banners cannot leave the
         // shared host.
         let shared = PileAnchor(screen: t.screen, placement: t.placement)
-        let allCustom = items.allSatisfy { item in
-            item.testGroup.map { settings.shouldUseCustomBanner(forGroupID: $0) }
-                ?? settings.shouldUseCustomBanner(for: item.name)
-        }
+        let allCustom = items.allSatisfy { settings.shouldUseCustomBanner(forGroupID: $0.group) }
         func ownAnchor(_ item: Item) -> PileAnchor {
-            let forced = item.testGroup.map { settings.resolvedTargetScreen(forGroupID: $0) }
-                ?? settings.resolvedTargetScreen(for: item.name)
+            let forced = settings.resolvedTargetScreen(forGroupID: item.group)
             let screen = bannerScreen(forced: forced, settings: settings, fallback: t.screen) ?? t.screen
-            let placement = item.testGroup.map { settings.placement(forGroupID: $0, screen: screen) }
-                ?? settings.placement(for: item.name, screen: screen)
-            return PileAnchor(screen: screen, placement: placement)
+            return PileAnchor(screen: screen, placement: settings.placement(forGroupID: item.group, screen: screen))
         }
         let anchors = Dictionary(items.map { ($0.id, allCustom ? ownAnchor($0) : shared) },
                                  uniquingKeysWith: { a, _ in a })
@@ -262,8 +258,8 @@ extension NotificationRepositioner {
         }
         for arrival in ready {
             showPileOverlay(arrival.id, element: arrival.item.element, content: arrival.item.content,
-                            appName: arrival.item.name,
-                            testGroup: arrival.item.testGroup, at: arrival.topLeft, size: arrival.size,
+                            appName: arrival.item.name, testGroup: arrival.item.testGroup,
+                            group: arrival.item.group, at: arrival.topLeft, size: arrival.size,
                             scale: scale(arrival.item), settings: settings)
         }
     }
@@ -272,7 +268,7 @@ extension NotificationRepositioner {
     private static let overlayFadeOut: Double = 0.2
 
     private func showPileOverlay(_ id: String, element: AXUIElement, content read: BannerContent?,
-                                 appName: String?, testGroup: UUID??,
+                                 appName: String?, testGroup: UUID??, group: UUID?,
                                  at topLeft: CGPoint, size: CGSize, scale: CGFloat,
                                  settings: any NotificationSettingsProviding) {
         var content = read
@@ -292,10 +288,8 @@ extension NotificationRepositioner {
             content = BannerContent(appName: content.appName, title: content.title, subtitle: content.subtitle,
                                     body: content.body, appIcon: NSApp.applicationIconImage)
         }
-        let color = testGroup.map { settings.effectiveBannerColor(forGroupID: $0) }
-            ?? settings.effectiveBannerColor(for: appName)
-        let animation = testGroup.map { settings.effectiveBannerAnimation(forGroupID: $0) }
-            ?? settings.effectiveBannerAnimation(for: appName)
+        let color = settings.effectiveBannerColor(forGroupID: group)
+        let animation = settings.effectiveBannerAnimation(forGroupID: group)
         logger.log("Overlay: \(content.appName) — \(LogPrivacy.describe(content.title.isEmpty ? content.body : content.title))", tag: "Custom")
         let tapName = content.appName
         customBannerManager.showBanner(
@@ -306,8 +300,7 @@ extension NotificationRepositioner {
             scale: Double(scale),
             backgroundColor: color,
             textColor: settings.effectiveBannerTextColor,
-            redactContent: testGroup.map { settings.effectiveBannerRedaction(forGroupID: $0) }
-                ?? settings.effectiveBannerRedaction(for: appName),
+            redactContent: settings.effectiveBannerRedaction(forGroupID: group),
             autoDismissSeconds: settings.autoDismissSeconds,
             animation: animation,
             onOpen: { [weak self] in self?.handleBannerTap(appName: tapName, bannerElement: element) },

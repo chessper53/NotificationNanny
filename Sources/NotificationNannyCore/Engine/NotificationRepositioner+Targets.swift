@@ -56,27 +56,13 @@ extension NotificationRepositioner {
 
         log.debug("targetOrigin: window size=\(size.width, format: .fixed(precision: 0))×\(size.height, format: .fixed(precision: 0)) pos=(\(oldPos.x, format: .fixed(precision: 0)),\(oldPos.y, format: .fixed(precision: 0)))")
 
-        let appNameStr: String?
-        if testGroupID == nil {
-            appNameStr = appName(for: window)
-            if let appNameStr { settings.recordAppName(appNameStr) }
-        } else {
-            appNameStr = nil
-        }
+        if testGroupID == nil, let name = appName(for: window) { settings.recordAppName(name) }
+        let groupID = decisionGroupID(for: window)
 
-        let groupScreen = testGroupID != nil
-            ? settings.resolvedTargetScreen(forGroupID: testGroupID!)
-            : settings.resolvedTargetScreen(for: appNameStr)
-
-        guard let screen = bannerScreen(forced: groupScreen, settings: settings,
+        guard let screen = bannerScreen(forced: settings.resolvedTargetScreen(forGroupID: groupID), settings: settings,
                                         fallback: screenContainingAxPoint(oldPos) ?? NSScreen.main) else { return nil }
 
-        let placement: ScreenPlacement
-        if let testGroup = testGroupID {
-            placement = settings.placement(forGroupID: testGroup, screen: screen)
-        } else {
-            placement = settings.placement(for: appNameStr, screen: screen)
-        }
+        let placement = settings.placement(forGroupID: groupID, screen: screen)
 
         let isOverlay = size.width > 700 || size.height > 400
         let bannerOffset: CGPoint

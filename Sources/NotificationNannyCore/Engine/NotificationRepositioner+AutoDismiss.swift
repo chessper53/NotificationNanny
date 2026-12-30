@@ -23,9 +23,16 @@ extension NotificationRepositioner {
         repositionVisibleWindows()
     }
 
-    /// Only park the shared host once all its banners have expired.
+    /// Only park the shared host once all its banners have expired or are hidden by their group.
     func allExpired(_ window: AXUIElement) -> Bool {
-        let ids = banners(in: window).compactMap(\.id)
+        let refs = banners(in: window)
+        if settings?.hidesAnyBanners == true, !refs.isEmpty {
+            return refs.allSatisfy { ref in
+                ref.id.map { expiredBannerIDs.contains($0) || closedBannerIDs.contains($0) } == true
+                    || isHiddenByGroup(ref, in: window)
+            }
+        }
+        let ids = refs.compactMap(\.id)
         return !ids.isEmpty && ids.allSatisfy { expiredBannerIDs.contains($0) || closedBannerIDs.contains($0) }
     }
 

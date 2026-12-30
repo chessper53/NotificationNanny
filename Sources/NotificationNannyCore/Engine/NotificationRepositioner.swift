@@ -255,6 +255,8 @@ package final class NotificationRepositioner: ObservableObject {
         customPiles.removeAll()
         bannerFirstSeen.removeAll()
         bannerAppNames.removeAll()
+        bannerTexts.removeAll()
+        hiddenBannerIDs.removeAll()
         bannerWidthsRead.removeAll()
         bannerContentHeights.removeAll()
         stackPresses.removeAll()
@@ -536,7 +538,7 @@ package final class NotificationRepositioner: ObservableObject {
         playSounds(in: windows)
         if !dismissTimers.armedIDs.isEmpty || !closedBannerIDs.isEmpty || !expiredBannerIDs.isEmpty
             || !unreadableBannerSweeps.isEmpty
-            || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty {
+            || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty || !bannerTexts.isEmpty || !hiddenBannerIDs.isEmpty {
             let refs = windows.flatMap { banners(in: $0) }
             let present = Set(refs.compactMap(\.id))
             dismissTimers.prune(keeping: present)
@@ -546,6 +548,8 @@ package final class NotificationRepositioner: ObservableObject {
             if !refs.contains(where: \.isCollapsedStack) {
                 bannerFirstSeen = bannerFirstSeen.filter { present.contains($0.key) }
                 bannerAppNames = bannerAppNames.filter { present.contains($0.key) }
+                bannerTexts = bannerTexts.filter { present.contains($0.key) }
+                hiddenBannerIDs.formIntersection(present)
                 bannerWidthsRead.formIntersection(present)
                 bannerContentHeights = bannerContentHeights.filter { present.contains($0.key) }
             }
@@ -578,14 +582,17 @@ package final class NotificationRepositioner: ObservableObject {
             sounds.reset()
             return
         }
-        let up = windows.filter { !isNCPanelOpen($0) }.flatMap { window in
-            banners(in: window).compactMap { ref in
-                ref.id.map { id in
-                    (id: id, appName: { AppNameResolver.appName(of: ref.element) })
-                }
-            }
+        let refs = windows.filter { !isNCPanelOpen($0) }.flatMap { banners(in: $0) }
+        let elements = Dictionary(refs.compactMap { ref in ref.id.map { ($0, ref.element) } },
+                                  uniquingKeysWith: { a, _ in a })
+        let up = refs.compactMap { ref in
+            ref.id.map { id in (id: id, appName: { AppNameResolver.appName(of: ref.element) }) }
         }
-        sounds.sweep(up, soundFor: settings.notificationSound(for:))
+        sounds.sweep(up) { app, id in
+            settings.notificationSound(forApp: app, text: {
+                elements[id].flatMap { self.notificationText(of: $0, id: id, appName: app) }
+            })
+        }
     }
 
     struct BannerRef {
@@ -682,6 +689,10 @@ package final class NotificationRepositioner: ObservableObject {
 
     /// Cache app names by banner after reading its labelled title to avoid repeated AX traversals.
     var bannerAppNames: [String: String] = [:]
+    /// Banner text for keyword groups, read once per banner; see notificationText(of:id:appName:).
+    var bannerTexts: [String: NotificationText] = [:]
+    /// Banners a hiding group keeps off screen, logged once each.
+    var hiddenBannerIDs: Set<String> = []
 
     /// Times each collapsed stack was pressed, by its identifier.
     var stackPresses: [String: Int] = [:]

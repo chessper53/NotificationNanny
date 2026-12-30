@@ -43,19 +43,11 @@ extension NotificationRepositioner {
         }
         let testGroupID = effectiveTestGroup(for: window)
         if testGroupID != nil { testBannerWindow = window }
+        let groupID = decisionGroupID(for: window)
 
-        let shouldKeepCustom: Bool
-        if let testGroup = testGroupID {
-            shouldKeepCustom = settings?.shouldUseCustomBanner(forGroupID: testGroup) ?? false
-        } else {
-            shouldKeepCustom = settings?.shouldUseCustomBanner(for: appName(for: window)) ?? false
-        }
-        let scale: Double
-        if let testGroup = testGroupID {
-            scale = settings?.effectiveBannerScale(forGroupID: testGroup) ?? 1.0
-        } else {
-            scale = settings?.effectiveBannerScale(for: appName(for: window)) ?? 1.0
-        }
+        let shouldKeepCustom = (settings?.shouldUseCustomBanner(forGroupID: groupID) ?? false)
+            || hostsHiddenBanner(window)
+        let scale = settings?.effectiveBannerScale(forGroupID: groupID) ?? 1.0
 
         // Use one overlay per identified banner; legacy banners fall back to a window keyed
         // overlay.
@@ -96,6 +88,11 @@ extension NotificationRepositioner {
             }
         }
 
+        // Holds scheduled before the last banner here expired or was hidden must not bring it back.
+        if allExpired(window) {
+            hideOffscreen(window, atX: t.windowOrigin.x)
+            return
+        }
         log.debug("snapWindow: placing at (\(t.windowOrigin.x, format: .fixed(precision: 1)), \(t.windowOrigin.y, format: .fixed(precision: 1)))")
         placeNative(window, at: t)
         armAutoDismiss(in: window)
@@ -174,19 +171,10 @@ extension NotificationRepositioner {
 
         log.debug("repositionWindow: generation=\(gen) target=(\(info.windowOrigin.x, format: .fixed(precision: 1)),\(info.windowOrigin.y, format: .fixed(precision: 1))) bannerSize=\(info.bannerSize.width, format: .fixed(precision: 0))×\(info.bannerSize.height, format: .fixed(precision: 0))")
 
-        let scale: Double
-        var useCustomBanner: Bool
-        let animation: BannerAnimation
-        if let testGroup = testGroupID {
-            scale = settings.effectiveBannerScale(forGroupID: testGroup)
-            useCustomBanner = settings.shouldUseCustomBanner(forGroupID: testGroup)
-            animation = settings.effectiveBannerAnimation(forGroupID: testGroup)
-        } else {
-            let name = appName(for: window)
-            scale = settings.effectiveBannerScale(for: name)
-            useCustomBanner = settings.shouldUseCustomBanner(for: name)
-            animation = settings.effectiveBannerAnimation(for: name)
-        }
+        let groupID = decisionGroupID(for: window)
+        let scale = settings.effectiveBannerScale(forGroupID: groupID)
+        var useCustomBanner = settings.shouldUseCustomBanner(forGroupID: groupID) || hostsHiddenBanner(window)
+        let animation = settings.effectiveBannerAnimation(forGroupID: groupID)
         if isNCPanelOpen(window) {
             useCustomBanner = false
             logger.log("Notification Center panel — forcing native move (no custom overlay)", tag: "Banner")
@@ -205,6 +193,13 @@ extension NotificationRepositioner {
             return
         }
         if identified { dismissCustomPile(CFHash(window)) }
+        // A banner without an identifier can only be hidden with its whole host.
+        if !identified, allExpired(window) {
+            customBannerManager.dismiss(key: CFHash(window))
+            overlayContent.removeValue(forKey: CFHash(window))
+            hideOffscreen(window, atX: info.windowOrigin.x)
+            return
+        }
 
         if useCustomBanner {
             let key = CFHash(window)
@@ -266,9 +261,7 @@ extension NotificationRepositioner {
 
                 let capturedEl = bannerEl
                 let capturedName = content.appName
-                let bannerBackground = testGroupID != nil
-                    ? settings.effectiveBannerColor(forGroupID: testGroupID!)
-                    : settings.effectiveBannerColor(for: appName(for: window))
+                let bannerBackground = settings.effectiveBannerColor(forGroupID: groupID)
                 if bannerBackground == .clear {
                     logger.log("Custom overlay untinted — rendering with system appearance (scale=\(String(format: "%.2f", scale))×, animation=\(animation.rawValue))", tag: "Custom")
                 }
@@ -280,8 +273,7 @@ extension NotificationRepositioner {
                     scale: scale,
                     backgroundColor: bannerBackground,
                     textColor: settings.effectiveBannerTextColor,
-                    redactContent: testGroupID.map { settings.effectiveBannerRedaction(forGroupID: $0) }
-                        ?? settings.effectiveBannerRedaction(for: appName(for: window)),
+                    redactContent: settings.effectiveBannerRedaction(forGroupID: groupID),
                     autoDismissSeconds: settings.autoDismissSeconds,
                     animation: animation,
                     onOpen: { [weak self] in self?.handleBannerTap(appName: capturedName, bannerElement: capturedEl) },
