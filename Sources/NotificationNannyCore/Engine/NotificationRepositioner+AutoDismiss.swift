@@ -1,0 +1,81 @@
+import AppKit
+@preconcurrency import ApplicationServices
+
+extension NotificationRepositioner {
+    /// Arms dismissal by banner ID; returns false for legacy banners that require a timer per
+    /// window.
+    @discardableResult
+    func armAutoDismiss(in window: AXUIElement) -> Bool {
+        guard let delay = settings?.autoDismissSeconds, delay > 0 else { return true }
+        let ids = banners(in: window).compactMap(\.id)
+        guard !ids.isEmpty else { return false }
+        dismissTimers.arm(ids, delay: delay) { [weak self] id in
+            self?.expireBanner(id: id)
+        }
+        return true
+    }
+
+    /// Hide an expired banner without removing its notification from Notification Center.
+    func expireBanner(id: String) {
+        guard !expiredBannerIDs.contains(id) else { return }
+        expiredBannerIDs.insert(id)
+        logger.log("Auto-dismiss: banner off screen, kept in Notification Center", tag: "Banner")
+        repositionVisibleWindows()
+    }
+
+    /// Only park the shared host once all its banners have expired.
+    func allExpired(_ window: AXUIElement) -> Bool {
+        let ids = banners(in: window).compactMap(\.id)
+        return !ids.isEmpty && ids.allSatisfy { expiredBannerIDs.contains($0) || closedBannerIDs.contains($0) }
+    }
+
+    /// Close a banner or clear its collapsed stack without moving the shared host.
+    /// Returns false only if a live banner offers no close action; an absent banner counts as
+    /// closed.
+    @discardableResult
+    func closeBanner(id: String, reason: String) -> Bool {
+        guard let ncApp else { return false }
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
+              let windows = value as? [AXUIElement] else { return false }
+        for window in windows {
+            for banner in resolver.findBannerElements(in: window) where banner.identifier == id {
+                // Collapsed stacks offer Clear All instead of Close; accept every system
+                // translation.
+                let closed = banner.performCustomAction(namedAnyOf: NCActionNames.close)
+                    || banner.performCustomAction(namedAnyOf: NCActionNames.clearAll)
+                if closed { closedBannerIDs.insert(id) }
+                logger.log("\(reason) — \(closed ? "closed the banner" : "banner has no Close action")",
+                           level: closed ? .info : .warn, tag: "Banner")
+                return closed
+            }
+        }
+        return true
+    }
+
+    func scheduleAutoDismiss(window: AXUIElement, info: RepositionTarget, generation gen: Int) {
+        guard let delay = settings?.autoDismissSeconds, delay > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.isCurrentGeneration(gen, for: CFHash(window)) else { return }
+            _ = self.nextGeneration(for: CFHash(window))
+            self.dismissedKeys.insert(CFHash(window))
+            self.hideOffscreen(window, atX: info.windowOrigin.x)
+        }
+    }
+
+    /// Park legacy hosts permanently after dismissal; identified banners are closed individually.
+    func retireUnderlyingWindow(_ window: AXUIElement) {
+        let key = CFHash(window)
+        let gen = nextGeneration(for: key)
+        dismissedKeys.insert(key)
+        let x = window.point()?.x ?? Self.parkPoint.x
+        hideOffscreen(window, atX: x)
+        for delay in [0.05, 0.2, 0.5, 1.0] as [Double] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.isCurrentGeneration(gen, for: key),
+                      self.dismissedKeys.contains(key) else { return }
+                self.hideOffscreen(window, atX: x)
+            }
+        }
+    }
+}
