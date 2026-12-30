@@ -88,6 +88,7 @@ extension NotificationRepositioner {
             : loc.string("This checks that your banners still work.")
         let run = SelfCheckRun(trigger: trigger, title: title, identifier: "selfcheck.\(UUID().uuidString)",
                                deadline: Date().addingTimeInterval(SelfCheck.timeout), completion: completion)
+        run.customBanner = settings?.shouldUseCustomBanner(forGroupID: nil) ?? false
         selfCheckRun = run
         Task { @MainActor [weak self] in
             // An automatic check never asks for notification permission.
@@ -102,8 +103,8 @@ extension NotificationRepositioner {
         guard let run = selfCheckRun else { return }
         let seen = observeSelfCheckBanner(title: run.title)
         if let id = seen.id { run.bannerID = id }
-        run.customBanner = settings?.shouldUseCustomBanner(forGroupID: nil) ?? false
         let o = seen.observation
+        if o.sawBanner { run.customBanner = o.handling == .custom }
         let progress = SelfCheck.progress(o, expectedTitle: run.title)
         if progress >= run.bestProgress {
             run.best = o
@@ -151,7 +152,8 @@ extension NotificationRepositioner {
                 }
                 if let p = banner.point(), let s = banner.size() { o.bannerFrame = CGRect(origin: p, size: s) }
                 let id = banner.identifier
-                if settings?.shouldUseCustomBanner(forGroupID: nil) == true {
+                // A host with a hidden banner stays parked, so the test is drawn as an overlay.
+                if settings?.shouldUseCustomBanner(forGroupID: nil) == true || hostsHiddenBanner(window) {
                     o.handling = .custom
                     o.overlayShown = id.map { customBannerManager.isActive(key: overlayKey($0)) } == true
                         || customBannerManager.isActive(key: CFHash(window))

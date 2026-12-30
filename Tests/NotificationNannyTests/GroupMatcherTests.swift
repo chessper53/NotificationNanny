@@ -152,4 +152,20 @@ struct GroupMatcherTests {
         #expect(NotificationText.fromDescription("Reminder", appName: "Calendar")?.body == "Reminder")
         #expect(NotificationText.fromDescription("  ", appName: nil) == nil)
     }
+
+    // MARK: Hiding during a test
+
+    /// A hidden Slack banner shares the host with the test banner; only the test may show.
+    @Test func runningTest_exemptsOnlyItsOwnBanner() {
+        let title = "Test #12345"
+        #expect(NotificationRepositioner.isTestBanner(description: "NotificationNanny, Test #12345, Thanks",
+                                                      testRunning: true, pendingTitle: title))
+        #expect(!NotificationRepositioner.isTestBanner(description: "Slack, Jane Doe, deploy done",
+                                                       testRunning: true, pendingTitle: title))
+        #expect(!NotificationRepositioner.isTestBanner(description: "NotificationNanny, Test #12345, Thanks",
+                                                       testRunning: false, pendingTitle: title))
+        #expect(!NotificationRepositioner.isTestBanner(description: "Slack, anything",
+                                                       testRunning: true, pendingTitle: ""))
+        #expect(!NotificationRepositioner.isTestBanner(description: nil, testRunning: true, pendingTitle: title))
+    }
 }

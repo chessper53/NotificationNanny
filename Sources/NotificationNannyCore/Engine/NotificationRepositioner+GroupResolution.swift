@@ -34,9 +34,11 @@ extension NotificationRepositioner {
         })
     }
 
-    /// Whether a hiding group takes this banner. Test notifications always show.
+    /// Whether a hiding group takes this banner. The test banner itself always shows, while
+    /// other banners sharing its host stay hidden.
     func isHiddenByGroup(_ ref: BannerRef, in window: AXUIElement) -> Bool {
-        guard let settings, settings.hidesAnyBanners, effectiveTestGroup(for: window) == nil else { return false }
+        guard let settings, settings.hidesAnyBanners else { return false }
+        if isTestBanner(ref.element) { return false }
         let name = ref.id.map { appName(ofBanner: $0, ref.element) } ?? AppNameResolver.appName(of: ref.element)
         guard settings.hidesBanners(forGroupID: groupID(ofBanner: ref.element, id: ref.id, appName: name)) else {
             return false
@@ -45,6 +47,17 @@ extension NotificationRepositioner {
             logger.log("Banner hidden by its exception group, kept in Notification Center", tag: "Banner")
         }
         return true
+    }
+
+    /// Whether this banner is the one a running test posted.
+    func isTestBanner(_ banner: AXUIElement) -> Bool {
+        Self.isTestBanner(description: banner.stringAttribute("AXAttributedDescription"),
+                          testRunning: testGroupID != nil, pendingTitle: pendingTestTitle)
+    }
+
+    nonisolated static func isTestBanner(description: String?, testRunning: Bool, pendingTitle: String?) -> Bool {
+        guard testRunning, let pendingTitle, !pendingTitle.isEmpty, let description else { return false }
+        return description.contains(pendingTitle)
     }
 
     /// The native host moves as one, so a host with a hidden banner shows the others as overlays.

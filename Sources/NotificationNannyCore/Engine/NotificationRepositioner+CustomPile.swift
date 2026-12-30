@@ -127,8 +127,7 @@ extension NotificationRepositioner {
             guard let id = ref.id, !closedBannerIDs.contains(id), !expiredBannerIDs.contains(id),
                   !isHiddenByGroup(ref, in: window) else { return nil }
             let el = ref.element
-            let description = el.stringAttribute("AXAttributedDescription") ?? ""
-            let isTest = testGroupID != nil && pendingTestTitle.map { description.contains($0) } == true
+            let isTest = isTestBanner(el)
             let name = appName(ofBanner: id, el)
             let shown = customBannerManager.content(key: overlayKey(id))
             let content = shown == nil || interactingBanners.contains(id)
