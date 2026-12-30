@@ -336,3 +336,15 @@
 "Resume NotificationNanny to run the check." = "Reprenez NotificationNanny pour lancer la vérification.";
 "Allow Accessibility to run the check." = "Autorisez l’accès Accessibilité pour lancer la vérification.";
 "Unlock the screen to run the check." = "Déverrouillez l’écran pour lancer la vérification.";
+
+/* Keyword rules */
+"Keywords" = "Mots clés";
+"Add words, separated by commas" = "Ajoutez des mots, séparés par des virgules";
+"Add" = "Ajouter";
+"Remove keyword" = "Supprimer le mot clé";
+"Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above." = "Concerne les notifications dont le titre ou le texte contient l'un de ces mots. Laissez vide pour concerner toutes les notifications des apps ci-dessus.";
+"No apps picked, so these words match notifications from every app." = "Aucune app choisie : ces mots concernent les notifications de toutes les apps.";
+"Hide banners" = "Masquer les bannières";
+"Matching notifications don't show a banner. They still go to Notification Center." = "Les notifications concernées n'affichent pas de bannière. Elles arrivent quand même dans le Centre de notifications.";
+"Matches notifications by keywords" = "Concerne les notifications selon des mots clés";
+"Hides its banners" = "Masque ses bannières";

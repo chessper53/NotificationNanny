@@ -336,3 +336,15 @@
 "Resume NotificationNanny to run the check." = "Setze NotificationNanny fort, um die Prüfung zu starten.";
 "Allow Accessibility to run the check." = "Erlaube den Bedienungshilfen-Zugriff, um die Prüfung zu starten.";
 "Unlock the screen to run the check." = "Entsperre den Bildschirm, um die Prüfung zu starten.";
+
+/* Keyword rules */
+"Keywords" = "Stichwörter";
+"Add words, separated by commas" = "Wörter hinzufügen, durch Kommas getrennt";
+"Add" = "Hinzufügen";
+"Remove keyword" = "Stichwort entfernen";
+"Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above." = "Trifft auf Mitteilungen zu, deren Titel oder Text eines dieser Wörter enthält. Leer lassen, damit alle Mitteilungen der Apps oben zutreffen.";
+"No apps picked, so these words match notifications from every app." = "Keine Apps ausgewählt, daher treffen diese Wörter auf Mitteilungen jeder App zu.";
+"Hide banners" = "Banner ausblenden";
+"Matching notifications don't show a banner. They still go to Notification Center." = "Passende Mitteilungen zeigen kein Banner. Sie landen trotzdem in der Mitteilungszentrale.";
+"Matches notifications by keywords" = "Trifft auf Mitteilungen nach Stichwörtern zu";
+"Hides its banners" = "Blendet ihre Banner aus";

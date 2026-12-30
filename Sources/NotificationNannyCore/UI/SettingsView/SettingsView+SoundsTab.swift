@@ -13,7 +13,9 @@ struct SoundsTabView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             GroupScopeBar(selection: $scope, allTitleKey: "All apps",
-                          groups: settings.soundGroups.map { .init(id: $0.id, name: $0.name) },
+                          groups: settings.soundGroups.map {
+                              .init(id: $0.id, name: $0.name, matchesKeywords: GroupMatcher.hasKeywords($0))
+                          },
                           newTitleKey: "New sound group",
                           deleteHelpKey: "Delete sound group",
                           emptyNoteKey: "Want some apps to sound different? Make a sound group of them, and pick its sound.",
@@ -81,10 +83,13 @@ struct SoundGroupEditor: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 GroupAppPicker(assigned: group.appNames, knownApps: settings.knownAppNames,
-                               owner: { settings.soundGroup(for: $0)?.name },
+                               owner: { GroupMatcher.hasKeywords(group) ? nil : settings.soundGroup(for: $0)?.name },
                                noteKey: "Notifications from these apps play the sound below. An app is in one sound group at most.",
                                onAdd: { settings.addApp($0, toSoundGroup: group.id) },
                                onRemove: { settings.removeApp($0, fromSoundGroup: group.id) })
+                GroupKeywordsCard(keywords: group.keywords, hasApps: !group.appNames.isEmpty) { words in
+                    settings.updateSoundGroup(groupID) { $0.keywords = words }
+                }
                 SoundPickerCard(current: group.sound, showsFollow: true,
                                 playing: playing?.0, volume: playing?.1 ?? 1,
                                 noteKey: noteKey(group.sound),

@@ -7,6 +7,9 @@ struct GroupScopeBar: View {
     struct Item: Identifiable {
         let id: UUID
         let name: String
+        /// Marks a group that matches by keywords, and one that hides its banners.
+        var matchesKeywords = false
+        var hidesBanners = false
     }
 
     /// nil for the leading chip, or for none while there are no groups.
@@ -44,6 +47,7 @@ struct GroupScopeBar: View {
                     }
                     ForEach(groups) { group in
                         chip(title: group.name, selected: selection == group.id,
+                             badges: badges(of: group),
                              onDelete: { onDelete(group.id) }) { selection = group.id }
                     }
                 }
@@ -90,12 +94,25 @@ struct GroupScopeBar: View {
         adding = false
     }
 
-    private func chip(title: String, selected: Bool, onDelete: (() -> Void)? = nil,
-                      action: @escaping () -> Void) -> some View {
+    private func badges(of group: Item) -> [(symbol: String, helpKey: String)] {
+        (group.matchesKeywords ? [("text.magnifyingglass", "Matches notifications by keywords")] : [])
+            + (group.hidesBanners ? [("eye.slash", "Hides its banners")] : [])
+    }
+
+    private func chip(title: String, selected: Bool, badges: [(symbol: String, helpKey: String)] = [],
+                      onDelete: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
         HStack(spacing: 0) {
             Button(action: { withAnimation(.easeInOut(duration: 0.15), action) }) {
-                Text(title).font(.caption).lineLimit(1)
-                    .padding(.leading, 10).padding(.trailing, onDelete == nil ? 10 : 5).padding(.vertical, 4)
+                HStack(spacing: 4) {
+                    Text(title).font(.caption).lineLimit(1)
+                    ForEach(badges, id: \.symbol) { badge in
+                        Image(systemName: badge.symbol)
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(selected ? Color.white.opacity(0.8) : Color.nannyAccent)
+                            .help(loc.string(badge.helpKey))
+                    }
+                }
+                .padding(.leading, 10).padding(.trailing, onDelete == nil ? 10 : 5).padding(.vertical, 4)
             }
             .buttonStyle(.plain)
             if let onDelete {
@@ -237,5 +254,113 @@ struct GroupAppPicker: View {
         }
         .buttonStyle(.plain)
         .background(isAssigned ? Color.nannyWash(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
+/// The words a group matches, as removable chips, and a field to add more.
+struct GroupKeywordsCard: View {
+    let keywords: [String]?
+    /// Whether the group has apps; without any its words match every app.
+    let hasApps: Bool
+    /// nil once the last word is removed, so the group matches by app alone as before.
+    let onChange: ([String]?) -> Void
+
+    @ObservedObject private var loc = LocalizationManager.shared
+    @State private var draft = ""
+
+    var body: some View {
+        let words = GroupMatcher.activeKeywords(keywords)
+        SettingsCard {
+            SettingsCardHeader("Keywords")
+            if !words.isEmpty {
+                ChipFlowLayout(spacing: 6) {
+                    ForEach(words, id: \.self) { word in chip(word, in: words) }
+                }
+            }
+            HStack(spacing: 6) {
+                TextField(loc.string("Add words, separated by commas"), text: $draft)
+                    .textFieldStyle(.roundedBorder).controlSize(.small).font(.caption)
+                    .onSubmit(commit)
+                Button(loc.string("Add"), action: commit)
+                    .buttonStyle(.nannyProminent).controlSize(.mini)
+                    .disabled(GroupMatcher.keywords(fromField: draft) == nil)
+            }
+            SettingsNote("Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above.")
+            if !words.isEmpty && !hasApps {
+                SettingsNote("No apps picked, so these words match notifications from every app.")
+            }
+        }
+    }
+
+    private func commit() {
+        guard GroupMatcher.keywords(fromField: draft) != nil else { return }
+        onChange(GroupMatcher.adding(draft, to: keywords))
+        draft = ""
+    }
+
+    private func chip(_ word: String, in words: [String]) -> some View {
+        HStack(spacing: 4) {
+            Text(word).font(.caption).lineLimit(1)
+            Button {
+                let rest = words.filter { $0 != word }
+                onChange(rest.isEmpty ? nil : rest)
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 7, weight: .bold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(loc.string("Remove keyword"))
+        }
+        .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 4)
+        .background(Color.nannyRaised(0.08), in: Capsule())
+    }
+}
+
+/// Lays chips out in rows, wrapping to the card's width.
+struct ChipFlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews, width: proposal.width ?? .infinity)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2),
+                                      proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if !row.indices.isEmpty && row.width + spacing + size.width > width {
+                rows.append(row)
+                row = Row()
+            }
+            row.width = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+        }
+        if !row.indices.isEmpty { rows.append(row) }
+        return rows
     }
 }

@@ -336,3 +336,15 @@
 "Resume NotificationNanny to run the check." = "Resume NotificationNanny to run the check.";
 "Allow Accessibility to run the check." = "Allow Accessibility to run the check.";
 "Unlock the screen to run the check." = "Unlock the screen to run the check.";
+
+/* Keyword rules */
+"Keywords" = "Keywords";
+"Add words, separated by commas" = "Add words, separated by commas";
+"Add" = "Add";
+"Remove keyword" = "Remove keyword";
+"Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above." = "Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above.";
+"No apps picked, so these words match notifications from every app." = "No apps picked, so these words match notifications from every app.";
+"Hide banners" = "Hide banners";
+"Matching notifications don't show a banner. They still go to Notification Center." = "Matching notifications don't show a banner. They still go to Notification Center.";
+"Matches notifications by keywords" = "Matches notifications by keywords";
+"Hides its banners" = "Hides its banners";

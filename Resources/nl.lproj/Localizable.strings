@@ -336,3 +336,15 @@
 "Resume NotificationNanny to run the check." = "Hervat NotificationNanny om de controle uit te voeren.";
 "Allow Accessibility to run the check." = "Sta toegang tot Toegankelijkheid toe om de controle uit te voeren.";
 "Unlock the screen to run the check." = "Ontgrendel het scherm om de controle uit te voeren.";
+
+/* Keyword rules */
+"Keywords" = "Trefwoorden";
+"Add words, separated by commas" = "Voeg woorden toe, gescheiden door komma's";
+"Add" = "Voeg toe";
+"Remove keyword" = "Verwijder trefwoord";
+"Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above." = "Geldt voor meldingen waarvan de titel of tekst een van deze woorden bevat. Laat leeg om alle meldingen van de apps hierboven te laten gelden.";
+"No apps picked, so these words match notifications from every app." = "Geen apps gekozen, dus deze woorden gelden voor meldingen van elke app.";
+"Hide banners" = "Verberg banners";
+"Matching notifications don't show a banner. They still go to Notification Center." = "Overeenkomende meldingen tonen geen banner. Ze komen wel in het Berichtencentrum.";
+"Matches notifications by keywords" = "Geldt voor meldingen op trefwoorden";
+"Hides its banners" = "Verbergt de banners";

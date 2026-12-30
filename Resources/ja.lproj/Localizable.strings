@@ -336,3 +336,15 @@
 "Resume NotificationNanny to run the check." = "チェックを実行するには NotificationNanny を再開してください。";
 "Allow Accessibility to run the check." = "チェックを実行するにはアクセシビリティへのアクセスを許可してください。";
 "Unlock the screen to run the check." = "チェックを実行するには画面のロックを解除してください。";
+
+/* Keyword rules */
+"Keywords" = "キーワード";
+"Add words, separated by commas" = "単語を追加（コンマ区切り）";
+"Add" = "追加";
+"Remove keyword" = "キーワードを削除";
+"Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above." = "タイトルまたは本文にこれらの単語のいずれかを含む通知が対象です。空のままにすると、上のアプリのすべての通知が対象になります。";
+"No apps picked, so these words match notifications from every app." = "アプリが選ばれていないため、これらの単語はすべてのアプリの通知が対象です。";
+"Hide banners" = "バナーを隠す";
+"Matching notifications don't show a banner. They still go to Notification Center." = "対象の通知はバナーを表示しません。通知センターには届きます。";
+"Matches notifications by keywords" = "キーワードで通知を絞り込みます";
+"Hides its banners" = "バナーを隠します";
