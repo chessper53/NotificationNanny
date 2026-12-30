@@ -8,7 +8,7 @@ private let axLog  = Logger(subsystem: "com.notificationnanny", category: "ax")
 
 /// NN_TIMING=1 writes AX sweep and snap durations to stderr for performance runs.
 private let nnTimingOn = ProcessInfo.processInfo.environment["NN_TIMING"] == "1"
-private func nnTiming(_ what: String, _ ms: Double) {
+func nnTiming(_ what: String, _ ms: Double) {
     guard nnTimingOn else { return }
     FileHandle.standardError.write(Data("timing: \(what) \(String(format: "%.3f", ms)) ms\n".utf8))
 }
@@ -31,7 +31,7 @@ package final class NotificationRepositioner: ObservableObject {
     @Published package private(set) var isObserving: Bool = false
 
     private let permissionMonitor = AccessibilityPermissionMonitor()
-    private let resolver = AppNameResolver()
+    let resolver = AppNameResolver()
     private var settings: (any NotificationSettingsProviding)?
     private var cancellables = Set<AnyCancellable>()
     private let logger: NannyLogger
@@ -391,105 +391,13 @@ package final class NotificationRepositioner: ObservableObject {
     /// Sweep at the start and end; followPiles handles intermediate frames.
     private static let layoutTrackDelays: [Double] = [0.05, 0.8]
     private static let followDuration: Double = 0.8
-    /// Points per frame: 8 at 60 Hz gives 480 pt/s.
-    private static let maxFollowStep: CGFloat = 8
 
-    // MARK: Following macOS's slide
-
-    /// A native pile as the last sweep placed it, for following between sweeps.
-    private struct NativePile {
-        let window: AXUIElement
-        let placement: ScreenPlacement
-        let screen: NSScreen
-        var banners: [AXUIElement]
-        /// Last lowest banner; a change triggers a glide to the new resting place.
-        var lowest: AXUIElement? = nil
-        var gliding = false
-    }
-    private var nativePiles: [CFHashCode: NativePile] = [:]
+    var nativePiles: [CFHashCode: NativePile] = [:]
     /// Whether the last follow frame still moved a pile.
-    private var followMoved = false
-    private var followTimer: DispatchSourceTimer?
-    private var followUntil: Double = 0
+    var followMoved = false
+    var followTimer: DispatchSourceTimer?
+    var followUntil: Double = 0
 
-    /// Follow native pile motion each frame to keep the anchored bottom steady throughout the
-    /// slide.
-    private func followPiles(for duration: Double) {
-        followUntil = max(followUntil, ProcessInfo.processInfo.systemUptime + duration)
-        guard followTimer == nil else { return }
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(16), leeway: .milliseconds(2))
-        timer.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.followTick() }
-        }
-        timer.resume()
-        followTimer = timer
-    }
-
-    private func followTick() {
-        let started = DispatchTime.now().uptimeNanoseconds
-        defer { nnTiming("follow", Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000) }
-        // Finish any active glide even after the follow interval ends.
-        guard ProcessInfo.processInfo.systemUptime < followUntil || followMoved, !nativePiles.isEmpty else {
-            followTimer?.cancel()
-            followTimer = nil
-            return
-        }
-        // The panel opens inside the pile's window; following the pile would drag it along.
-        if isNCExpanded() {
-            nativePiles.removeAll()
-            return
-        }
-        followMoved = false
-        for key in Array(nativePiles.keys) { followPile(key) }
-    }
-
-    /// Anchor bottom and middle positions to the lowest banner, independent of new banners sliding
-    /// in above it.
-    private func followPile(_ key: CFHashCode) {
-        guard var pile = nativePiles[key] else { return }
-        switch pile.placement.position {
-        case .topLeft, .topCenter, .topRight: return
-        default: break
-        }
-        func frames() -> [CGRect]? {
-            var result: [CGRect] = []
-            for el in pile.banners {
-                guard let p = el.point(), let s = el.size() else { return nil }
-                result.append(CGRect(origin: p, size: s))
-            }
-            return result.isEmpty ? nil : result
-        }
-        var current = frames()
-        if current == nil {
-            // A banner left or arrived since the sweep; read the pile again.
-            pile.banners = resolver.findBannerElements(in: pile.window)
-            nativePiles[key] = pile
-            current = frames()
-        }
-        guard let rects = current, let first = rects.first,
-              let lowestIndex = rects.indices.max(by: { rects[$0].maxY < rects[$1].maxY }),
-              let host = pile.window.point() else { return }
-        let lowest = rects[lowestIndex].maxY
-        // Track motion exactly while the lowest banner is unchanged; glide when a new lowest
-        // changes the anchor.
-        let lowestBanner = pile.banners[lowestIndex]
-        if let previous = pile.lowest, !CFEqual(previous, lowestBanner) { pile.gliding = true }
-        pile.lowest = lowestBanner
-        defer { nativePiles[key] = pile }
-        var width = first.width
-        if width > Self.maxBannerWidth { width = Self.bannerSize.width }
-        let height = lowest - first.minY
-        let target = pile.placement.position.axStackOrigin(
-            stackSize: CGSize(width: width, height: height), screen: pile.screen,
-            xOffset: CGFloat(pile.placement.xOffset), yOffset: CGFloat(pile.placement.yOffset))
-        let dy = (target.y + height - lowest).rounded()
-        if abs(dy) <= Self.maxFollowStep { pile.gliding = false }
-        guard abs(dy) >= 1 else { return }
-        let step = pile.gliding ? max(-Self.maxFollowStep, min(Self.maxFollowStep, dy)) : dy
-        setWindowPosition(pile.window, to: CGPoint(x: host.x, y: host.y + step))
-        followMoved = true
-    }
     private let settingsSettleDebouncer = Debouncer()
     private var burstWorkItems: [DispatchWorkItem] = []
 
@@ -515,7 +423,7 @@ package final class NotificationRepositioner: ObservableObject {
     }
 
     /// Settings drags place immediately rather than gliding.
-    private var placingFromSettings = false
+    var placingFromSettings = false
 
     private static let burstDelays: [Double] = [0.03, 0.06, 0.1, 0.2, 0.4, 0.8, 1.5, 2.5]
 
@@ -680,7 +588,7 @@ package final class NotificationRepositioner: ObservableObject {
         sounds.sweep(up, soundFor: settings.notificationSound(for:))
     }
 
-    private struct BannerRef {
+    struct BannerRef {
         let element: AXUIElement
         let id: String?
         /// Several Persistent banners folded into one; see `openCollapsedStacks`.
@@ -690,7 +598,7 @@ package final class NotificationRepositioner: ObservableObject {
     /// Share one AX banner traversal per window within a sweep to avoid repeated IPC.
     private var sweepBanners: [CFHashCode: [BannerRef]]?
 
-    private func banners(in window: AXUIElement) -> [BannerRef] {
+    func banners(in window: AXUIElement) -> [BannerRef] {
         let key = CFHash(window)
         if let cached = sweepBanners?[key] { return cached }
         let found = resolver.findBannerElements(in: window).map {
@@ -767,8 +675,8 @@ package final class NotificationRepositioner: ObservableObject {
         return windows.contains { ($0[kCGWindowOwnerName as String] as? String) == "screensharing" }
     }
 
-    private static let bannerSize = CGSize(width: 372, height: 100)
-    private static let maxBannerWidth: CGFloat = 480
+    static let bannerSize = CGSize(width: 372, height: 100)
+    static let maxBannerWidth: CGFloat = 480
     /// Taller AX banner readings are the host window, not a banner.
     private static let maxBannerHeight: CGFloat = 600
     private static let bannerInsetFromTopRight = CGPoint(x: 14, y: 14)
@@ -1058,7 +966,7 @@ package final class NotificationRepositioner: ObservableObject {
         for child in el.children() { dumpAXElement(child, depth: depth + 1) }
     }
 
-    private struct RepositionTarget {
+    struct RepositionTarget {
         let windowOrigin: CGPoint
         let windowSize: CGSize
         let placement: ScreenPlacement
@@ -1670,34 +1578,6 @@ package final class NotificationRepositioner: ObservableObject {
     /// Gap between overlays in a custom pile, before scale.
     private static let pileGap: CGFloat = 8
 
-    /// Move new windows and settings edits immediately; followPile handles vertical motion of
-    /// existing piles.
-    private func placeNative(_ window: AXUIElement, at t: RepositionTarget) {
-        if !placingFromSettings, nativePiles[CFHash(window)] != nil,
-           let current = window.point(), abs(current.x - t.windowOrigin.x) < 1,
-           abs(current.y - t.windowOrigin.y) > Self.maxFollowStep {
-            rememberNativePile(window, target: t)
-            followPiles(for: 0.4)
-            return
-        }
-        setWindowPosition(window, to: t.windowOrigin)
-        rememberNativePile(window, target: t)
-    }
-
-    /// Remember shared hosts only; preserve the lowest banner and active glide across sweeps.
-    private func rememberNativePile(_ window: AXUIElement, target t: RepositionTarget) {
-        let key = CFHash(window)
-        guard t.windowSize.width > 700 || t.windowSize.height > 400, !isNCPanelOpen(window) else {
-            nativePiles.removeValue(forKey: key)
-            return
-        }
-        var pile = NativePile(window: window, placement: t.placement, screen: t.screen,
-                              banners: banners(in: window).map(\.element))
-        pile.lowest = nativePiles[key]?.lowest
-        pile.gliding = nativePiles[key]?.gliding ?? false
-        nativePiles[key] = pile
-    }
-
     private func hasIdentifiedBanners(_ window: AXUIElement) -> Bool {
         let banners = banners(in: window)
         return !banners.isEmpty && banners.allSatisfy { $0.id != nil }
@@ -2253,7 +2133,7 @@ package final class NotificationRepositioner: ObservableObject {
     }
 
     @discardableResult
-    private func setWindowPosition(_ window: AXUIElement, to point: CGPoint) -> CGPoint {
+    func setWindowPosition(_ window: AXUIElement, to point: CGPoint) -> CGPoint {
         var p = point
         guard let value = AXValueCreate(.cgPoint, &p) else { return point }
         AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, value)
@@ -2292,7 +2172,7 @@ package final class NotificationRepositioner: ObservableObject {
     /// opening.
     /// A notification list also hosts banner piles, and focus persists after closing.
     /// Fall back to focus only on releases without AXExpanded.
-    private func isNCPanelOpen(_ window: AXUIElement) -> Bool {
+    func isNCPanelOpen(_ window: AXUIElement) -> Bool {
         switch ncExpandedState() {
         case .open: return true
         case .closed: return Self.containsPanelContent(window)
@@ -2311,7 +2191,7 @@ package final class NotificationRepositioner: ObservableObject {
     }
 
     /// Cheap native expansion check for each follow frame.
-    private func isNCExpanded() -> Bool { ncExpandedState() == .open }
+    func isNCExpanded() -> Bool { ncExpandedState() == .open }
 
     private func isNCFocusedWindow(_ window: AXUIElement) -> Bool {
         guard let app = ncApp else { return false }
