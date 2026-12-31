@@ -550,14 +550,30 @@ package final class AppSettings: ObservableObject {
         backfillGroupTargetDisplayUUIDs()
     }
 
+    /// Where a screen's default position is stored. With a display chosen, banners only go to that
+    /// display, so its position is the one in use, also while it is unplugged and banners fall back
+    /// to another screen. Otherwise each screen keeps its own.
+    static func placementKeys(screenKey: String, screenID: CGDirectDisplayID,
+                              targetID: CGDirectDisplayID, targetKey: String?) -> (stable: String, legacy: String) {
+        guard targetID != 0 else { return (screenKey, String(screenID)) }
+        return (targetKey ?? String(targetID), String(targetID))
+    }
+
+    private func placementKeys(for screen: NSScreen) -> (stable: String, legacy: String) {
+        Self.placementKeys(screenKey: screen.stableDisplayKey, screenID: screen.displayID,
+                           targetID: targetDisplayID, targetKey: defaults.string(forKey: Key.targetDisplayUUID))
+    }
+
     func placement(for screen: NSScreen) -> ScreenPlacement {
-        placements[screen.stableDisplayKey] ?? placements[String(screen.displayID)] ?? .default
+        let keys = placementKeys(for: screen)
+        return placements[keys.stable] ?? placements[keys.legacy] ?? .default
     }
 
     func setPlacement(_ placement: ScreenPlacement, for screen: NSScreen) {
+        let keys = placementKeys(for: screen)
         var updated = placements
-        updated[screen.stableDisplayKey] = placement
-        updated.removeValue(forKey: String(screen.displayID))
+        updated[keys.stable] = placement
+        updated.removeValue(forKey: keys.legacy)
         // Avoid publishing and repositioning when pointer motion leaves placement unchanged.
         guard updated != placements else { return }
         placements = updated

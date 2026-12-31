@@ -351,4 +351,37 @@ struct AppSettingsTests {
         #expect(s.presets.count == 1)
         #expect(s.presets.first?.name == "B")
     }
+
+    // MARK: Chosen display
+
+    @Test func placementKeys_followTheChosenDisplay() {
+        let own = AppSettings.placementKeys(screenKey: "built-in", screenID: 1, targetID: 0, targetKey: nil)
+        #expect(own == ("built-in", "1"))
+        // Unplugged or not, the chosen display's position is used on whichever screen shows banners.
+        let chosen = AppSettings.placementKeys(screenKey: "built-in", screenID: 1, targetID: 7, targetKey: "studio")
+        #expect(chosen == ("studio", "7"))
+        let unsaved = AppSettings.placementKeys(screenKey: "built-in", screenID: 1, targetID: 7, targetKey: nil)
+        #expect(unsaved == ("7", "7"))
+    }
+
+    @Test func unpluggedChosenDisplay_keepsItsPositionOnAnotherScreen() throws {
+        let screen = try #require(NSScreen.main)
+        let name = "NotificationNannyTests_\(UUID().uuidString)"
+        let ud = try #require(UserDefaults(suiteName: name))
+        let corner = ScreenPlacement(position: .bottomLeft, xOffset: 12, yOffset: 4)
+        ud.set(42, forKey: "targetDisplayID")
+        ud.set("studio-display", forKey: "targetDisplayUUID")
+        ud.set(try JSONEncoder().encode(["studio-display": corner]), forKey: "placementsByDisplayID")
+        let reloaded = AppSettings(defaults: ud, knownAppsFileURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(name).json"))
+        #expect(reloaded.resolvedTargetScreen() == nil)
+        #expect(reloaded.placement(for: screen) == corner)
+        // Editing it while unplugged edits the chosen display's position.
+        let moved = ScreenPlacement(position: .topCenter, xOffset: 0, yOffset: 0)
+        reloaded.setPlacement(moved, for: screen)
+        #expect(reloaded.placement(for: screen) == moved)
+        // The screen's own position was left alone.
+        reloaded.targetDisplayID = 0
+        #expect(reloaded.placement(for: screen) == .default)
+    }
 }

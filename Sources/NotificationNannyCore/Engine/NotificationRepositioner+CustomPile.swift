@@ -83,12 +83,13 @@ extension NotificationRepositioner {
 
     /// Follow the native banner's height unless it is taller than anything the overlay can draw.
     /// Edge banners can report AX heights several times their content, up to the full screen, which
-    /// would render as mostly empty tint.
+    /// would render as mostly empty tint. It never goes below the content: macOS can show a long
+    /// title on fewer lines than the overlay needs, and the text would run into the next banner.
     static func overlayHeight(reading: CGFloat, contentHeight: CGFloat?) -> CGFloat {
         guard let contentHeight, contentHeight > 0 else {
             return reading > 0 && reading <= maxBannerHeight ? reading : bannerSize.height
         }
-        return reading > 0 && reading <= contentHeight + overlayHeightSlack ? reading : contentHeight
+        return reading <= contentHeight + overlayHeightSlack ? max(reading, contentHeight) : contentHeight
     }
 
     private func overlayContentHeight(for id: String, content: BannerContent, width: CGFloat) -> CGFloat {
@@ -323,7 +324,7 @@ extension NotificationRepositioner {
             autoDismissSeconds: settings.autoDismissSeconds,
             animation: animation,
             onOpen: { [weak self] in self?.handleBannerTap(appName: tapName, bannerElement: element) },
-            onUnderlyingDismiss: { [weak self] in self?.closeBanner(id: id, reason: "Custom banner dismissed") },
+            onUnderlyingDismiss: { [weak self] in self?.closeCustomBanner(id: id, element: element) },
             onExpire: { [weak self] in self?.expireBanner(id: id) },
             onAction: { [weak self] name in self?.performBannerAction(name, id: id) },
             onDetails: { [weak self] in self?.toggleBannerDetails(id: id) },

@@ -2,6 +2,13 @@ import AppKit
 @preconcurrency import ApplicationServices
 
 extension NotificationRepositioner {
+    /// Whether a sweep saw every banner, so closed or expired IDs it misses are really gone. A
+    /// collapsed stack lists only its top card, and a host macOS is recreating lists none; forgetting
+    /// the rest then would bring them back once the stack opens or the host returns.
+    static func listsEveryBanner(count: Int, hasCollapsedStack: Bool) -> Bool {
+        count > 0 && !hasCollapsedStack
+    }
+
     /// Arms dismissal by banner ID; returns false for legacy banners that require a timer per
     /// window.
     @discardableResult
@@ -34,6 +41,31 @@ extension NotificationRepositioner {
         }
         let ids = refs.compactMap(\.id)
         return !ids.isEmpty && ids.allSatisfy { expiredBannerIDs.contains($0) || closedBannerIDs.contains($0) }
+    }
+
+    nonisolated static let bannerActionQueue = DispatchQueue(label: "com.notificationnanny.banner-action",
+                                                             qos: .userInitiated)
+
+    /// The user closed a custom banner. Its slot leaves the pile now, through the pile's usual exit,
+    /// instead of waiting for Notification Center to drop the real banner; that close runs off the
+    /// main thread so a slow Notification Center cannot hold the pile up.
+    func closeCustomBanner(id: String, element: AXUIElement) {
+        closedBannerIDs.insert(id)
+        repositionVisibleWindows()
+        nonisolated(unsafe) let banner = element
+        Self.bannerActionQueue.async {
+            let closed = banner.performCustomAction(namedAnyOf: NCActionNames.close)
+                || banner.performCustomAction(namedAnyOf: NCActionNames.clearAll)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                // A host macOS recreated has new elements; look the banner up by ID instead.
+                if closed {
+                    self.logger.log("Custom banner dismissed — closed the banner", tag: "Banner")
+                } else {
+                    self.closeBanner(id: id, reason: "Custom banner dismissed")
+                }
+            }
+        }
     }
 
     /// Close a banner or clear its collapsed stack without moving the shared host.

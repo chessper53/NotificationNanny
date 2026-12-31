@@ -267,8 +267,7 @@ package final class NotificationRepositioner: ObservableObject {
         nativePiles.removeAll()
         followTimer?.cancel()
         followTimer = nil
-        closedBannerIDs.removeAll()
-        expiredBannerIDs.removeAll()
+        // Closed and expired banners stay remembered: after a wake macOS can list them again.
         unreadableBannerSweeps.removeAll()
         loggedSkippedKeys.removeAll()
         resolver.invalidateAll()
@@ -545,11 +544,14 @@ package final class NotificationRepositioner: ObservableObject {
             || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty || !bannerTexts.isEmpty || !hiddenBannerIDs.isEmpty {
             let refs = windows.flatMap { banners(in: $0) }
             let present = Set(refs.compactMap(\.id))
-            dismissTimers.prune(keeping: present)
-            closedBannerIDs.formIntersection(present)
-            expiredBannerIDs.formIntersection(present)
+            let collapsed = refs.contains(where: \.isCollapsedStack)
+            if Self.listsEveryBanner(count: refs.count, hasCollapsedStack: collapsed) {
+                dismissTimers.prune(keeping: present)
+                closedBannerIDs.formIntersection(present)
+                expiredBannerIDs.formIntersection(present)
+            }
             // Keep hidden stack members' first seen times so expansion cannot reorder the pile.
-            if !refs.contains(where: \.isCollapsedStack) {
+            if !collapsed {
                 bannerFirstSeen = bannerFirstSeen.filter { present.contains($0.key) }
                 bannerAppNames = bannerAppNames.filter { present.contains($0.key) }
                 bannerTexts = bannerTexts.filter { present.contains($0.key) }

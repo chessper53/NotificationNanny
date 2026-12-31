@@ -1121,9 +1121,11 @@ final class CustomBannerManager {
         active[key] = entry
     }
 
+    /// Starts the overlay's exit before anything waits on Notification Center.
     private func dismissFromUser(key: CFHashCode) {
-        active[key]?.onUnderlyingDismiss?()
+        let closeUnderlying = active[key]?.onUnderlyingDismiss
         dismiss(key: key)
+        closeUnderlying?()
     }
 
     /// Expire only the overlay; closing the notification would also remove it from Notification
