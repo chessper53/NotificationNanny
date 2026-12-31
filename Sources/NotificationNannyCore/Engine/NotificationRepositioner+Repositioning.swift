@@ -6,7 +6,7 @@ private let log = Logger(subsystem: "com.notificationnanny", category: "repositi
 
 extension NotificationRepositioner {
     func stackIndex(for window: AXUIElement, baseTarget: RepositionTarget) -> Int {
-        guard let windows = sweepNCWindows() else { return 0 }
+        guard let windows = ncWindows() else { return 0 }
         var count = 0
         for other in windows {
             guard !CFEqual(other, window) else { break }

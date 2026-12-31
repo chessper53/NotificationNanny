@@ -73,10 +73,7 @@ extension NotificationRepositioner {
     /// closed. Without `allowClearAll`, a banner collapsed into a stack is left alone.
     @discardableResult
     func closeBanner(id: String, reason: String, allowClearAll: Bool = true) -> Bool {
-        guard let ncApp else { return false }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return false }
+        guard let windows = ncWindows() else { return false }
         for window in windows {
             for banner in resolver.findBannerElements(in: window) where banner.identifier == id {
                 // Collapsed stacks offer Clear All instead of Close; accept every system

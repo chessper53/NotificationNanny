@@ -159,7 +159,7 @@ extension NotificationRepositioner {
 
     /// What the engine sees of the check's banner right now; no placement happens here.
     private func observeSelfCheckBanner(_ run: SelfCheckRun) -> (observation: SelfCheck.Observation, id: String?) {
-        guard let windows = sweepNCWindows() else { return (SelfCheck.Observation(), nil) }
+        guard let windows = ncWindows() else { return (SelfCheck.Observation(), nil) }
         for window in windows {
             for banner in resolver.findBannerElements(in: window) {
                 guard let description = banner.stringAttribute("AXAttributedDescription"),

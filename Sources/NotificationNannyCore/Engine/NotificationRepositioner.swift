@@ -326,6 +326,7 @@ package final class NotificationRepositioner: ObservableObject {
             resolver.invalidateAll()
             axLog.debug("handleAXEvent: layoutChanged — scheduling sweep")
             if fakeStaleAccessibility != nil { fakeUnreadableArrival() }
+            rememberHost(from: element)
             trackLayoutChange()
             return
         }
@@ -531,7 +532,7 @@ package final class NotificationRepositioner: ObservableObject {
             log.debug("repositionVisibleWindows: ncApp is nil, skipping")
             return false
         }
-        guard let windows = sweepNCWindows() else {
+        guard let windows = ncWindows() else {
             log.debug("repositionVisibleWindows: failed to get windows from ncApp")
             return false
         }
@@ -674,6 +675,10 @@ package final class NotificationRepositioner: ObservableObject {
     var ncHealth = NCAccessibilityHealth()
     /// Notification Center's banner window found by hit testing while AXWindows omits it.
     var fallbackHost: AXUIElement?
+    /// The banner window as AXWindows last listed it. Parked off screen it stays on the desktop it
+    /// was parked on, and AXWindows lists only the current desktop's windows.
+    var rememberedHost: AXUIElement?
+    var readsRememberedHost = false
     var fakeStaleAccessibility: StaleAccessibilityFake?
 
     var isDisplaySleeping = false

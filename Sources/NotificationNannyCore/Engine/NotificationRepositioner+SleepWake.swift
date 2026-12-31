@@ -22,6 +22,12 @@ extension NotificationRepositioner {
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil, queue: .main
         ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleScreenParametersChange() } }
+
+        // Switching desktops changes what AXWindows lists without any Accessibility event.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in Task { @MainActor [weak self] in self?.repositionVisibleWindows() } }
     }
 
     private func handleScreenParametersChange() {
@@ -49,10 +55,7 @@ extension NotificationRepositioner {
         guard settings?.holdWhileAsleep == true else { return }
         isDisplaySleeping = true
         logger.log("Display sleeping — holding banners", tag: "System")
-        guard let ncApp else { return }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return }
+        guard let windows = ncWindows() else { return }
         var parkedBanners = 0
         var skippedWidgets = 0
         for window in windows {
@@ -95,7 +98,7 @@ extension NotificationRepositioner {
     private static let wakeRestartDelay: Double = 2
 
     private func bannersUpCount() -> Int {
-        guard let windows = sweepNCWindows() else { return 0 }
+        guard let windows = ncWindows() else { return 0 }
         return windows.reduce(0) { $0 + resolver.findBannerElements(in: $1).count }
     }
 
