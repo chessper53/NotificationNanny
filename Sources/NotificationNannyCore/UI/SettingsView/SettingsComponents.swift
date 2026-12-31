@@ -379,9 +379,15 @@ enum SettingsColors {
                abs(ca.blueComponent  - cb.blueComponent)  < 0.03
     }
 
-    /// A picked color, keeping the strength the previous one had.
     static func tint(of color: Color, strength: Double = 1) -> BannerTint {
         BannerTint(color, strength: strength)
+    }
+
+    /// A picked background color at the strength BannerTint.strength(pickingPreset:) gives it.
+    static func background(_ color: Color, preset: Bool, previous: BannerTint?) -> BannerTint {
+        let previousWasPreset = previous.map { p in presets.contains { isMatch($0.1, p.color) } } ?? false
+        return BannerTint(color, strength: BannerTint.strength(pickingPreset: preset, previous: previous,
+                                                               previousWasPreset: previousWasPreset))
     }
 }
 
@@ -434,6 +440,8 @@ struct ColorSwatchRow<Leading: View>: View {
     var showsDefault = true
     var presets = SettingsColors.presets
     var defaultHelpKey = "Default"
+    /// Presets go here when set, so a background can start them glassy; otherwise to onPick.
+    var onPickPreset: ((Color) -> Void)? = nil
     let onDefault: () -> Void
     let onPick: (Color) -> Void
     @ViewBuilder var leading: () -> Leading
@@ -448,7 +456,7 @@ struct ColorSwatchRow<Leading: View>: View {
             }
             ForEach(presets, id: \.0) { name, color in
                 ColorSwatch(selected: current.map { SettingsColors.isMatch(color, $0) } == true,
-                            help: loc.string(name), action: { onPick(color) }) {
+                            help: loc.string(name), action: { (onPickPreset ?? onPick)(color) }) {
                     Circle().fill(color)
                         .overlay(Circle().strokeBorder(Color.nannyRaised(0.35), lineWidth: 1))
                 }
@@ -465,10 +473,10 @@ struct ColorSwatchRow<Leading: View>: View {
 
 extension ColorSwatchRow where Leading == EmptyView {
     init(isDefault: Bool, current: Color?, presets: [(String, Color)] = SettingsColors.presets,
-         defaultHelpKey: String = "Default",
+         defaultHelpKey: String = "Default", onPickPreset: ((Color) -> Void)? = nil,
          onDefault: @escaping () -> Void, onPick: @escaping (Color) -> Void) {
-        self.init(isDefault: isDefault, current: current, presets: presets,
-                  defaultHelpKey: defaultHelpKey, onDefault: onDefault, onPick: onPick) { EmptyView() }
+        self.init(isDefault: isDefault, current: current, presets: presets, defaultHelpKey: defaultHelpKey,
+                  onPickPreset: onPickPreset, onDefault: onDefault, onPick: onPick) { EmptyView() }
     }
 }
 
