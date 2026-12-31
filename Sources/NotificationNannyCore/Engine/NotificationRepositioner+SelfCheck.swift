@@ -179,8 +179,9 @@ extension NotificationRepositioner {
                 }
                 if let p = banner.point(), let s = banner.size() { o.bannerFrame = CGRect(origin: p, size: s) }
                 let id = banner.identifier
-                // A host with a hidden banner stays parked, so the test is drawn as an overlay.
-                if settings?.shouldUseCustomBanner(forGroupID: nil) == true || hostsHiddenBanner(window) {
+                // A host whose banners are drawn as overlays stays parked, the test's included.
+                if settings?.shouldUseCustomBanner(forGroupID: nil) == true
+                    || targetOrigin(for: window, stackIndex: 0).map({ hostNeedsOverlays(window, screen: $0.screen) }) == true {
                     o.handling = .custom
                     o.overlayShown = id.map { customBannerManager.isActive(key: overlayKey($0)) } == true
                         || customBannerManager.isActive(key: CFHash(window))

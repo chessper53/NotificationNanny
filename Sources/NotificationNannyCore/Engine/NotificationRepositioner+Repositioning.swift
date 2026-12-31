@@ -46,7 +46,7 @@ extension NotificationRepositioner {
         let groupID = decisionGroupID(for: window)
 
         let shouldKeepCustom = (settings?.shouldUseCustomBanner(forGroupID: groupID) ?? false)
-            || hostsHiddenBanner(window)
+            || hostNeedsOverlays(window, screen: t.screen)
         let scale = settings?.effectiveBannerScale(forGroupID: groupID) ?? 1.0
 
         // Use one overlay per identified banner; legacy banners fall back to a window keyed
@@ -173,7 +173,8 @@ extension NotificationRepositioner {
 
         let groupID = decisionGroupID(for: window)
         let scale = settings.effectiveBannerScale(forGroupID: groupID)
-        var useCustomBanner = settings.shouldUseCustomBanner(forGroupID: groupID) || hostsHiddenBanner(window)
+        var useCustomBanner = settings.shouldUseCustomBanner(forGroupID: groupID)
+            || hostNeedsOverlays(window, screen: info.screen)
         let animation = settings.effectiveBannerAnimation(forGroupID: groupID)
         if isNCPanelOpen(window) {
             useCustomBanner = false

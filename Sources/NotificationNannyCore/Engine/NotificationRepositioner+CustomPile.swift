@@ -25,6 +25,34 @@ extension NotificationRepositioner {
         return !banners.isEmpty && banners.allSatisfy { $0.id != nil }
     }
 
+    /// The group each live banner in the host follows: a running test's, or the one its app and
+    /// text match; nil for All apps.
+    func liveBannerGroups(in window: AXUIElement) -> [UUID?] {
+        banners(in: window).compactMap { ref -> UUID?? in
+            guard let id = ref.id, !closedBannerIDs.contains(id), !expiredBannerIDs.contains(id),
+                  !isHiddenByGroup(ref, in: window) else { return nil }
+            if isTestBanner(ref.element), let test = testGroupID { return .some(test) }
+            return .some(groupID(ofBanner: ref.element, id: id, appName: appName(ofBanner: id, ref.element)))
+        }
+    }
+
+    /// Where a group's banners pile up: its screen and its placement there.
+    func pileAnchor(forGroupID group: UUID?, fallback: NSScreen) -> PileAnchor? {
+        guard let settings else { return nil }
+        let forced = settings.resolvedTargetScreen(forGroupID: group)
+        let screen = bannerScreen(forced: forced, settings: settings, fallback: fallback) ?? fallback
+        return PileAnchor(screen: screen, placement: settings.placement(forGroupID: group, screen: screen))
+    }
+
+    /// Whether the host's banners are drawn as overlays rather than moved natively; see MixedPile.
+    func hostNeedsOverlays(_ window: AXUIElement, screen: NSScreen) -> Bool {
+        guard let settings, hasIdentifiedBanners(window) else { return false }
+        let banners = liveBannerGroups(in: window).map { group in
+            (custom: settings.shouldUseCustomBanner(forGroupID: group), anchor: pileAnchor(forGroupID: group, fallback: screen))
+        }
+        return MixedPile.needsOverlays(hidesOne: hostsHiddenBanner(window), banners: banners)
+    }
+
     func overlayKey(_ bannerID: String) -> CFHashCode {
         CFHashCode(truncatingIfNeeded: bannerID.hashValue)
     }
@@ -102,9 +130,7 @@ extension NotificationRepositioner {
         return pressed
     }
 
-    /// Render one overlay per banner while parking the shared host.
-    /// Use each app's placement when all banners are custom; mixed piles share the newest banner's
-    /// placement.
+    /// Render one overlay per banner while parking the shared host, each where its group puts it.
     func syncCustomPile(_ window: AXUIElement, target t: RepositionTarget) {
         guard let settings else { return }
         let windowKey = CFHash(window)
@@ -168,16 +194,10 @@ extension NotificationRepositioner {
         let arranged = PileOrder.arrange(items.map(\.id), firstSeen: bannerFirstSeen,
                                          newestAtBottom: settings.newestBannerAtBottom)
 
-        // Separate app placements only when all banners are custom; native banners cannot leave the
-        // shared host.
+        // Every banner here is an overlay, native looking ones included, so each can go to its own
+        // group's spot.
         let shared = PileAnchor(screen: t.screen, placement: t.placement)
-        let allCustom = items.allSatisfy { settings.shouldUseCustomBanner(forGroupID: $0.group) }
-        func ownAnchor(_ item: Item) -> PileAnchor {
-            let forced = settings.resolvedTargetScreen(forGroupID: item.group)
-            let screen = bannerScreen(forced: forced, settings: settings, fallback: t.screen) ?? t.screen
-            return PileAnchor(screen: screen, placement: settings.placement(forGroupID: item.group, screen: screen))
-        }
-        let anchors = Dictionary(items.map { ($0.id, allCustom ? ownAnchor($0) : shared) },
+        let anchors = Dictionary(items.map { ($0.id, pileAnchor(forGroupID: $0.group, fallback: t.screen) ?? shared) },
                                  uniquingKeysWith: { a, _ in a })
         let piles = PileOrder.split(current: arranged, previous: previous.map(\.id), leaving: leaving) {
             anchors[$0] ?? slots[$0]?.anchor ?? shared
