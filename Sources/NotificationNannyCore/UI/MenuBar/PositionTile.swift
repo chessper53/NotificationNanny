@@ -355,14 +355,24 @@ struct BannerChip: View {
 package enum TestNotification {
     /// Returns a unique test title to distinguish concurrent real notifications.
     /// Uses native notifications when allowed, with osascript as the permission fallback.
-    @discardableResult
+    @discardableResult @MainActor
     static func send() -> String {
-        let stamp = Int(Date().timeIntervalSince1970) % 100000
-        let title = "Test #\(stamp)"
+        let title = nextTitle()
         Task { @MainActor in
             await dispatch(title: title, body: LocalizationManager.shared.string("Thank you for using NotificationNanny!"))
         }
         return title
+    }
+
+    @MainActor private static var lastStamp = -1
+
+    /// Five digits from the clock, never one in use: tests clicked in a row each get their own, and
+    /// a fixed width keeps one title from containing another.
+    @MainActor static func nextTitle(now: Date = Date()) -> String {
+        var stamp = Int(now.timeIntervalSince1970 * 10) % 100_000
+        if stamp == lastStamp { stamp = (stamp + 1) % 100_000 }
+        lastStamp = stamp
+        return String(format: "Test #%05d", stamp)
     }
 
     /// How a notification was posted, so a check knows whether a missing banner means anything.

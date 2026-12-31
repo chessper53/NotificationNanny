@@ -101,13 +101,31 @@ struct BannerPileGeometryTests {
 
     /// The pill sits on the side away from the pile's screen edge, lined up with the pile.
     @Test func clearAll_sitsOnThePilesOpenSide() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 950)
         let pile = CGRect(x: 1000, y: 40, width: 344, height: 200)
         let size = CGSize(width: 80, height: 24)
-        let below = PileClearButtons.origin(of: size, beside: pile, position: .topRight, gap: 8)
+        let below = PileClearButtons.origin(of: size, beside: pile, position: .topRight, gap: 8, within: screen)
         #expect(below == CGPoint(x: 1264, y: 248))
-        let above = PileClearButtons.origin(of: size, beside: pile, position: .bottomLeft, gap: 8)
+        let above = PileClearButtons.origin(of: size, beside: pile, position: .bottomLeft, gap: 8, within: screen)
         #expect(above == CGPoint(x: 1000, y: 8))
-        let centered = PileClearButtons.origin(of: size, beside: pile, position: .middleCenter, gap: 8)
+        let centered = PileClearButtons.origin(of: size, beside: pile, position: .middleCenter, gap: 8, within: screen)
         #expect(centered == CGPoint(x: 1132, y: 248))
+    }
+
+    /// A pile that fills its side of the screen gets the pill on the other side, and a pile that
+    /// fills the whole screen keeps it on screen, over its own edge.
+    @Test func clearAll_neverLeavesTheScreen() {
+        let screen = CGRect(x: 0, y: 25, width: 1512, height: 900)
+        let size = CGSize(width: 80, height: 24)
+        let tallTop = CGRect(x: 1150, y: 300, width: 344, height: 620)
+        #expect(PileClearButtons.origin(of: size, beside: tallTop, position: .topRight, gap: 8, within: screen).y == 268)
+        let tallBottom = CGRect(x: 10, y: 30, width: 344, height: 600)
+        #expect(PileClearButtons.origin(of: size, beside: tallBottom, position: .bottomLeft, gap: 8, within: screen).y == 638)
+        let full = CGRect(x: 1150, y: 25, width: 344, height: 900)
+        let clamped = PileClearButtons.origin(of: size, beside: full, position: .topRight, gap: 8, within: screen)
+        #expect(screen.contains(CGRect(origin: clamped, size: size)))
+        let offRight = CGRect(x: 1490, y: 40, width: 344, height: 200)
+        let inside = PileClearButtons.origin(of: size, beside: offRight, position: .topRight, gap: 8, within: screen)
+        #expect(inside.x + size.width <= screen.maxX)
     }
 }

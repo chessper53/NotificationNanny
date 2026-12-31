@@ -50,14 +50,12 @@ extension NotificationRepositioner {
     }
 
     /// Whether this banner is the one a running test posted.
-    func isTestBanner(_ banner: AXUIElement) -> Bool {
-        Self.isTestBanner(description: banner.stringAttribute("AXAttributedDescription"),
-                          testRunning: testGroupID != nil, pendingTitle: pendingTestTitle)
-    }
+    func isTestBanner(_ banner: AXUIElement) -> Bool { test(of: banner) != nil }
 
-    nonisolated static func isTestBanner(description: String?, testRunning: Bool, pendingTitle: String?) -> Bool {
-        guard testRunning, let pendingTitle, !pendingTitle.isEmpty, let description else { return false }
-        return description.contains(pendingTitle)
+    /// The running test that posted this banner, if any.
+    func test(of banner: AXUIElement) -> ActiveTests.Test? {
+        guard !activeTests.isEmpty else { return nil }
+        return activeTests.test(matching: banner.stringAttribute("AXAttributedDescription"))
     }
 
     /// The native host moves as one, so a host with a hidden banner shows the others as overlays.

@@ -157,15 +157,32 @@ struct GroupMatcherTests {
 
     /// A hidden Slack banner shares the host with the test banner; only the test may show.
     @Test func runningTest_exemptsOnlyItsOwnBanner() {
-        let title = "Test #12345"
-        #expect(NotificationRepositioner.isTestBanner(description: "NotificationNanny, Test #12345, Thanks",
-                                                      testRunning: true, pendingTitle: title))
-        #expect(!NotificationRepositioner.isTestBanner(description: "Slack, Jane Doe, deploy done",
-                                                       testRunning: true, pendingTitle: title))
-        #expect(!NotificationRepositioner.isTestBanner(description: "NotificationNanny, Test #12345, Thanks",
-                                                       testRunning: false, pendingTitle: title))
-        #expect(!NotificationRepositioner.isTestBanner(description: "Slack, anything",
-                                                       testRunning: true, pendingTitle: ""))
-        #expect(!NotificationRepositioner.isTestBanner(description: nil, testRunning: true, pendingTitle: title))
+        var tests = ActiveTests()
+        #expect(tests.test(matching: "NotificationNanny, Test #12345, Thanks") == nil)
+        tests.add(title: "Test #12345", group: nil)
+        #expect(tests.test(matching: "NotificationNanny, Test #12345, Thanks")?.title == "Test #12345")
+        #expect(tests.test(matching: "Slack, Jane Doe, deploy done") == nil)
+        #expect(tests.test(matching: nil) == nil)
+    }
+
+    /// Tests clicked in a row are each tracked with the group they were sent for.
+    @Test func severalTests_eachKeepTheirGroup() {
+        var tests = ActiveTests()
+        let work = UUID()
+        tests.add(title: "Test #00001", group: nil)
+        tests.add(title: "Test #00002", group: work)
+        #expect(tests.test(matching: "NotificationNanny, Test #00001, Thanks")?.group == nil)
+        #expect(tests.test(matching: "NotificationNanny, Test #00002, Thanks")?.group == work)
+        tests.remove(title: "Test #00001")
+        #expect(tests.test(matching: "NotificationNanny, Test #00001, Thanks") == nil)
+        #expect(tests.test(titled: "Test #00002") != nil)
+    }
+
+    @Test @MainActor func testTitles_areUniqueAndFixedWidth() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let first = TestNotification.nextTitle(now: now)
+        let second = TestNotification.nextTitle(now: now)
+        #expect(first != second)
+        #expect(first.count == "Test #00000".count && second.count == first.count)
     }
 }
