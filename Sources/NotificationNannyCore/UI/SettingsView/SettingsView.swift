@@ -140,11 +140,6 @@ package struct SettingsView: View {
 
                 ScrollView {
                     VStack(spacing: 14) {
-                        if let version = whatsNew.version {
-                            WhatsNewCard(version: version, lines: whatsNew.lines) {
-                                withAnimation(.easeInOut(duration: 0.25)) { whatsNew.close() }
-                            }
-                        }
                         switch activeTab {
                         case .position:   PositionTabView(scope: $groupScope)
                         case .banner:     BannerTabView(scope: $groupScope)
@@ -174,6 +169,13 @@ package struct SettingsView: View {
         .background(Color.nannyWindow)
         .background(WindowAppearance(appearance: settings.settingsAppearance.nsAppearance))
         .tint(Color.nannyProminent)
+        .sheet(isPresented: Binding(get: { whatsNew.version != nil },
+                                    set: { if !$0 { whatsNew.close() } })) {
+            if let version = whatsNew.version {
+                WhatsNewSheet(version: version, lines: whatsNew.lines) { whatsNew.close() }
+                    .tint(Color.nannyProminent)
+            }
+        }
         .onAppear {
             repositioner.refreshAccessibilityStatus()
             if repositioner.hasAccessibilityPermission, !repositioner.isObserving {

@@ -400,7 +400,9 @@
 
 /* Update dot and what's new */
 "Update to %@…" = "Auf %@ aktualisieren…";
-"What's new" = "Neuerungen";
+"What's new in NotificationNanny" = "Neu in NotificationNanny";
+"Version %@" = "Version %@";
+"Continue" = "Weiter";
 "All release notes" = "Alle Versionshinweise";
 "Enjoying NotificationNanny?" = "Gefällt dir NotificationNanny?";
 "A star on GitHub helps others find it." = "Ein Stern auf GitHub hilft anderen, die App zu finden.";

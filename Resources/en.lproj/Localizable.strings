@@ -400,7 +400,9 @@
 
 /* Update dot and what's new */
 "Update to %@…" = "Update to %@…";
-"What's new" = "What's new";
+"What's new in NotificationNanny" = "What's new in NotificationNanny";
+"Version %@" = "Version %@";
+"Continue" = "Continue";
 "All release notes" = "All release notes";
 "Enjoying NotificationNanny?" = "Enjoying NotificationNanny?";
 "A star on GitHub helps others find it." = "A star on GitHub helps others find it.";

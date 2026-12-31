@@ -400,7 +400,9 @@
 
 /* Update dot and what's new */
 "Update to %@…" = "Werk bij naar %@…";
-"What's new" = "Nieuw";
+"What's new in NotificationNanny" = "Nieuw in NotificationNanny";
+"Version %@" = "Versie %@";
+"Continue" = "Ga door";
 "All release notes" = "Alle releaseopmerkingen";
 "Enjoying NotificationNanny?" = "Vind je NotificationNanny fijn?";
 "A star on GitHub helps others find it." = "Een ster op GitHub helpt anderen het te vinden.";
