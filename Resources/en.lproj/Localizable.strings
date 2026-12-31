@@ -395,3 +395,6 @@
 "Matching notifications don't show a banner. They still go to Notification Center." = "Matching notifications don't show a banner. They still go to Notification Center.";
 "Matches notifications by keywords" = "Matches notifications by keywords";
 "Hides its banners" = "Hides its banners";
+
+/* Update dot */
+"Update to %@…" = "Update to %@…";

@@ -395,3 +395,6 @@
 "Matching notifications don't show a banner. They still go to Notification Center." = "対象の通知はバナーを表示しません。通知センターには届きます。";
 "Matches notifications by keywords" = "キーワードで通知を絞り込みます";
 "Hides its banners" = "バナーを隠します";
+
+/* Update dot */
+"Update to %@…" = "%@ にアップデート…";

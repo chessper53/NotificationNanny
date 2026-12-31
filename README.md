@@ -78,6 +78,7 @@ NotificationNanny collects nothing. No data leaves your Mac and nothing is store
 
 - **Accessibility** is used only to observe and move notification windows on your machine.
 - **Screen Recording** is only requested if you turn on widgets or "Hide the native panel completely" in the custom Notification Center. It is used only to show those widgets and to cover the native panel while it opens. The pictures stay in memory and are never saved or sent anywhere.
+- **Update checks** ask GitHub for the newest version at most once a week and when Settings opens, sending nothing about you.
 
 ## How it works
 

@@ -10,6 +10,7 @@ struct BackupCompletenessTests {
         "snoozedUntil", "lastBinaryMtime",
         SelfCheckStore.Key.lastOS, SelfCheckStore.Key.lastResult, SelfCheckStore.Key.pending,
         SelfCheckStore.Key.missRetried, SelfCheckStore.Key.rearmed,
+        UpdateStore.Key.lastCheck, UpdateStore.Key.newestKnown,
     ]
 
     private func makeSettings() -> (AppSettings, UserDefaults, String) {
@@ -69,6 +70,9 @@ struct BackupCompletenessTests {
         check.noteLaunch(on: OSRelease(version: "26.7", build: "25H1"))
         check.lastResult = SelfCheckResult(outcome: .passed, os: OSRelease(version: "26.7", build: "25H1"),
                                            appVersion: "9.0.0", date: Date(), trigger: .osUpdate, customBanner: false)
+        let updates = UpdateStore(defaults: sourceDefaults)
+        updates.lastCheck = Date()
+        updates.newestKnown = "9.0.1"
         s.flushPendingSaves()
 
         let (restored, restoredDefaults, restoredName) = makeSettings()
@@ -85,7 +89,8 @@ struct BackupCompletenessTests {
         for (key, value) in source where !Self.notInBackups.contains(key) {
             #expect(content(result[key])?.isEqual(content(value)) == true, "\(key) didn't come back from the backup")
         }
-        for key in [SelfCheckStore.Key.lastOS, SelfCheckStore.Key.lastResult, SelfCheckStore.Key.pending] {
+        for key in [SelfCheckStore.Key.lastOS, SelfCheckStore.Key.lastResult, SelfCheckStore.Key.pending,
+                    UpdateStore.Key.lastCheck, UpdateStore.Key.newestKnown] {
             #expect(source[key] != nil)
             #expect(result[key] == nil, "\(key) is bookkeeping and must stay out of backups")
         }

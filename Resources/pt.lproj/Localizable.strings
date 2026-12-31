@@ -395,3 +395,6 @@
 "Matching notifications don't show a banner. They still go to Notification Center." = "As notificações correspondentes não mostram banner. Elas continuam indo para a Central de Notificações.";
 "Matches notifications by keywords" = "Vale para notificações por palavras-chave";
 "Hides its banners" = "Oculta os banners";
+
+/* Update dot */
+"Update to %@…" = "Atualizar para %@…";

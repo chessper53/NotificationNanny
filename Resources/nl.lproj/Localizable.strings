@@ -395,3 +395,6 @@
 "Matching notifications don't show a banner. They still go to Notification Center." = "Overeenkomende meldingen tonen geen banner. Ze komen wel in het Berichtencentrum.";
 "Matches notifications by keywords" = "Geldt voor meldingen op trefwoorden";
 "Hides its banners" = "Verbergt de banners";
+
+/* Update dot */
+"Update to %@…" = "Werk bij naar %@…";

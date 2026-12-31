@@ -7,6 +7,7 @@ package struct SettingsView: View {
     @EnvironmentObject var repositioner: NotificationRepositioner
     @EnvironmentObject var launchAtLogin: LaunchAtLogin
     @ObservedObject private var loc = LocalizationManager.shared
+    @ObservedObject private var updates = UpdateAvailability.shared
 
     enum NavTab: Hashable { case position, presets, general, permissions, banner, notificationCenter, sounds, help, debug }
 
@@ -14,7 +15,6 @@ package struct SettingsView: View {
     /// The exception group open in Position and Banner, nil for All apps; shared so switching
     /// between the two keeps it.
     @State private var groupScope: UUID?
-    @State private var newerVersion: String? = nil
     @State private var isBannerDismissed = false
     @State private var permissionJustGranted = false
     @StateObject private var brewUpdater = HomebrewUpdater()
@@ -35,13 +35,13 @@ package struct SettingsView: View {
                     accessibilityBanner(granted: permissionJustGranted)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                if let newer = newerVersion, !isBannerDismissed {
+                if let newer = updates.newerVersion, !isBannerDismissed {
                     updateBanner(version: newer)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
             .animation(.easeInOut(duration: 0.35), value: repositioner.hasAccessibilityPermission)
-            .animation(.easeInOut(duration: 0.35), value: newerVersion)
+            .animation(.easeInOut(duration: 0.35), value: updates.newerVersion)
             .animation(.easeInOut(duration: 0.35), value: isBannerDismissed)
             // The colour panel belongs to a well on the tab being left.
             .onChange(of: activeTab) { ColorPanelPresenter.shared.close() }
@@ -106,7 +106,7 @@ package struct SettingsView: View {
                     .buttonStyle(.plain)
                     .keyboardShortcut("q")
                     Group {
-                        if let newer = newerVersion, isBannerDismissed {
+                        if let newer = updates.newerVersion, isBannerDismissed {
                             Button {
                                 withAnimation(.easeInOut(duration: 0.35)) { isBannerDismissed = false }
                             } label: {
@@ -138,7 +138,7 @@ package struct SettingsView: View {
                 Divider()
 
                 ScrollView {
-                    Group {
+                    VStack(spacing: 14) {
                         switch activeTab {
                         case .position:   PositionTabView(scope: $groupScope)
                         case .banner:     BannerTabView(scope: $groupScope)
@@ -173,7 +173,7 @@ package struct SettingsView: View {
             if repositioner.hasAccessibilityPermission, !repositioner.isObserving {
                 repositioner.startObserving()
             }
-            Task { newerVersion = await UpdateChecker.fetchNewerVersion() }
+            Task { await updates.checkNow() }
         }
     }
 

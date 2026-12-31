@@ -21,6 +21,8 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
     let launchAtLogin: LaunchAtLogin
 
     private var statusItem: NSStatusItem?
+    private let updateDot = UpdateDotView()
+    private let updates = UpdateAvailability.shared
     private var settingsWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
 
@@ -67,6 +69,7 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
         }
         setupStatusItem()
         observePermission()
+        updates.startSchedule()
         observeColorPanelActivation()
         NSApp.delegate = self
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -78,6 +81,12 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         guard let button = statusItem?.button else { return }
+        button.addSubview(updateDot)
+        let offset = UpdateDot.offsetFromButtonCenter(glyphSize: Self.glyphSize)
+        NSLayoutConstraint.activate([
+            updateDot.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: offset.dx),
+            updateDot.centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: offset.dy),
+        ])
         updateStatusIcon()
         button.action = #selector(statusItemClicked)
         button.target = self
@@ -98,18 +107,31 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
             .receive(on: DispatchQueue.main)
             .sink { [weak self] hide in self?.statusItem?.isVisible = !hide }
             .store(in: &cancellables)
+        updates.$newerVersion
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateStatusIcon() }
+            .store(in: &cancellables)
     }
+
+    private static let glyphSize = NSSize(width: 20, height: 20)
 
     private func updateStatusIcon() {
         let glyph = NannyGlyph.forState(
             hasPermission: repositioner.hasAccessibilityPermission,
             isActive: settings.isActive
         )
-        let img = glyph.image(pointSize: 20)
+        guard var img = glyph.image(pointSize: Self.glyphSize.width)
             ?? NSImage(systemSymbolName: glyph.fallbackSymbolName, accessibilityDescription: nil)
-        img?.isTemplate = true
-        img?.accessibilityDescription = "NotificationNanny"
+        else { return }
+        img.isTemplate = true
+        img.accessibilityDescription = "NotificationNanny"
+        let hasUpdate = updates.newerVersion != nil
+        if hasUpdate {
+            img.size = Self.glyphSize
+            img = UpdateDot.cutOut(img)
+        }
         statusItem?.button?.image = img
+        updateDot.isHidden = !hasUpdate
     }
 
     @objc private func statusItemClicked() {
@@ -130,6 +152,15 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
 
         if let warning = repositioner.selfCheck.warning {
             addSelfCheckWarning(to: menu, version: warning.os.version, loc: loc)
+        }
+
+        if let newer = updates.newerVersion {
+            let item = NSMenuItem(title: String(format: loc.string("Update to %@…"), newer),
+                                  action: #selector(openSettingsFromMenu), keyEquivalent: "")
+            item.target = self
+            item.image = UpdateDot.menuImage()
+            menu.addItem(item)
+            menu.addItem(.separator())
         }
 
         if settings.isSnoozed, let until = settings.snoozedUntil {
