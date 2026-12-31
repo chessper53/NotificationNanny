@@ -5,6 +5,39 @@ All notable changes to NotificationNanny are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.0.7] — 2027-01-01
+
+### Added
+- **Exception groups can match words in a notification.** Give a group keywords and it takes every banner whose title or text contains one of them, with or without apps. Matching ignores case and accents. A group with keywords can also hide its banners completely.
+- **A self check.** Diagnostics can post one test notification and make sure NotificationNanny can still find, read and place the banner. If it can't, the menu bar menu says so and offers Run Check Again and Report a Bug. It can also run by itself after each macOS update. That's off by default, because it shows a test banner you didn't ask for.
+- **An update dot.** When a newer version is out, a small amber dot appears on the menu bar icon and the menu offers to update. NotificationNanny checks at most once a week and when Settings opens.
+- **What's new.** After an update, Settings shows once what changed.
+- **Japanese, Dutch and Portuguese**, and labels that were still in English are now translated in every language.
+- **A Permissions page** in Settings lists what NotificationNanny uses and why, and lets you allow or remove each permission where macOS allows.
+- **Expanded custom banners match the native ones.** They show the same buttons in the same order, with the rest under More Actions, and Calendar's day view is drawn as on the real banner.
+- **Clear All beside piles of custom banners.** A pile of two or more banners gets Notification Center's own Clear All button on the side away from the screen edge, always on screen. It clears the pile at once.
+
+### Changed
+- **The custom Notification Center opens faster and is no longer marked as beta.** It opens with the last widget pictures right away and updates them once the panel has settled.
+- **Background colours show exactly as picked**, wide gamut included, with a strength slider from Glass to Exact color and a preview on light and dark. Preset colours start glassy, picked ones exact. Colours saved before keep their look. Exception group positions moved into the Position tab.
+- **Test notifications can be sent one after another.** There's no hidden wait between them any more, and each gets its own number.
+- **Menus and buttons hold a banner only while you use them.** Afterwards it gets its remaining time back, at least 3 seconds. A new auto dismiss time applies to banners already on screen.
+- **NotificationNanny no longer asks for notification permission at launch**, and Pause during Focus is removed.
+
+### Fixed
+- **Banners from different groups piled up in one spot.** When a native banner arrived while custom banners were showing, every banner moved to the newest one's position. Each group's banners now keep their own spot.
+- **Banners were sometimes not moved at all.** Notification Center can stop listing its banner window to Accessibility for a while. NotificationNanny now finds it again on its own, and the menu says so if it can't.
+- **Join and other buttons on custom banners stopped working after about 5 seconds.** The real banner behind ours now stays alive while the pointer or a menu is on the custom one.
+- **The control permission link didn't open on macOS 27.3**, where the permission was renamed. Settings now opens Privacy & Security and gives the steps.
+- **Banners could stay off screen.** At top positions, after Snooze, Disable or screen sharing, and after a desktop switch, a banner could stay hidden. Those banners now show again, and banners whose text couldn't be read at first are read again until it appears.
+- **Banners landed in the wrong place.** A burst from one app now keeps the order it was sent in, a pile taller than the screen keeps its newest banner in view, nothing moves while the display sleeps, and on macOS 14 and 15 separate banners stack by their real heights. Each display keeps its own position, and displays are matched by a key that survives restarts, presets included.
+- **A banner on screen jumped back while you dragged its position in Settings**, then lagged behind and caught up with a jump. It now follows the pointer smoothly.
+- **Closed banners came back**, and expired ones could show again beside a live one. Custom banners are now also sized to their text.
+- **Settings didn't always apply at once.** Blur and colours now change banners already on screen, and a restart after a wake keeps deadlines and the pile's order.
+- **Clearing in the custom Notification Center.** With the app filter on, a section's × and the footer × clear only the apps shown. The panel now slides fully off screen and closes promptly.
+- **Backups left out the cleanup setting.** Backups now include it, older ones import it as off, and Reset turns it off. A bad display ID in preferences no longer stops NotificationNanny from launching.
+- **Smaller fixes.** Custom sounds stay silent while screen sharing pauses banners, keywords are matched once a banner's text has settled, only the first app opened by a banner action is brought forward, and the cleanup setting now says it keeps each app's 25 newest.
+
 ## [8.0.6] — 2026-12-04
 
 ### Added
