@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A sheet over Settings, shown once after an update until one of its buttons closes it.
+/// A card floating over Settings, shown once after an update until one of its buttons closes it.
 struct WhatsNewSheet: View {
     let version: String
     let lines: [String]
@@ -67,12 +67,20 @@ struct WhatsNewSheet: View {
                     .buttonStyle(.nannyProminent)
                     .keyboardShortcut(.defaultAction)
             }
+            .background {
+                // Escape closes it like a sheet would.
+                Button("", action: onClose).keyboardShortcut(.cancelAction)
+                    .opacity(0).accessibilityHidden(true)
+            }
             .controlSize(.regular)
             .padding(.top, 18)
         }
         .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 16)
         .frame(width: Self.width)
-        .background(Color.nannyWindow)
-        .onExitCommand(perform: onClose)
+        .background(Color.nannyWindow, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.1)))
+        .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
     }
 }

@@ -169,13 +169,22 @@ package struct SettingsView: View {
         .background(Color.nannyWindow)
         .background(WindowAppearance(appearance: settings.settingsAppearance.nsAppearance))
         .tint(Color.nannyProminent)
-        .sheet(isPresented: Binding(get: { whatsNew.version != nil },
-                                    set: { if !$0 { whatsNew.close() } })) {
+        // Drawn inside the window rather than as a real sheet: a sheet disables the window's
+        // traffic lights, which then look washed out over the dark title bar.
+        .overlay {
             if let version = whatsNew.version {
-                WhatsNewSheet(version: version, lines: whatsNew.lines) { whatsNew.close() }
-                    .tint(Color.nannyProminent)
+                ZStack {
+                    Color.black.opacity(0.35)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture {}
+                    WhatsNewSheet(version: version, lines: whatsNew.lines) { whatsNew.close() }
+                        .tint(Color.nannyProminent)
+                }
+                .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.15), value: whatsNew.version)
         .onAppear {
             repositioner.refreshAccessibilityStatus()
             if repositioner.hasAccessibilityPermission, !repositioner.isObserving {
