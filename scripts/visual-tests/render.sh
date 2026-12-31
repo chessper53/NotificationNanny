@@ -27,8 +27,20 @@ NN_VISUAL_REVIEW=1 NN_SNAPSHOT_STABILITY=1 NN_SNAPSHOT_DIR="$OUT_DIR" CFFIXED_US
 python3 - "$OUT_DIR" <<'PY'
 from pathlib import Path
 import sys
-for directory in [Path(sys.argv[1]), Path(sys.argv[1]) / 'stability']:
-    files = list(directory.glob('*.png'))
-    if len(files) != 54:
-        raise SystemExit(f'Expected 54 Settings captures in {directory}, found {len(files)}')
+# Every Settings capture comes in each appearance, focus and width, and the repeat run must
+# capture the same set. Counting tabs instead would need a change for every new capture.
+VARIANTS = ['', '-light', '-inactive', '-light-inactive', '-narrow', '-light-narrow']
+top = Path(sys.argv[1])
+names = {p.stem for p in top.glob('*.png')}
+if not names:
+    raise SystemExit(f'No Settings captures in {top}')
+tabs = {n for n in names if not any(n.endswith(v) for v in VARIANTS[1:])}
+expected = {t + v for t in tabs for v in VARIANTS}
+if names != expected:
+    raise SystemExit(f'Settings captures in {top} are incomplete or unexpected: '
+                     f'missing {sorted(expected - names)}, extra {sorted(names - expected)}')
+repeated = {p.stem for p in (top / 'stability').glob('*.png')}
+if repeated != names:
+    raise SystemExit(f'Repeated captures in {top / "stability"} differ from the first run: '
+                     f'missing {sorted(names - repeated)}, extra {sorted(repeated - names)}')
 PY

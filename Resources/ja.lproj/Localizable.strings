@@ -281,6 +281,9 @@
 "Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most." = "例外グループのアプリは、「すべてのアプリ」の代わりに以下の設定と、「位置」タブでのグループ独自の位置を使います。1つのアプリが入れる例外グループは1つまでです。";
 "No apps in this exception group yet. Add them on the Banner tab." = "この例外グループにはまだアプリがありません。「バナー」タブで追加してください。";
 "Strength" = "強さ";
+"Glass" = "ガラス";
+"Exact color" = "正確な色";
+"How it looks over a light and a dark background." = "明るい背景と暗い背景での見え方。";
 "Want different settings for some apps? Make an exception group of them, and pick what's different." = "一部のアプリだけ設定を変えたいときは、そのアプリで例外グループを作り、変えたい項目を選んでください。";
 "Every app outside an exception group shows its banners here." = "例外グループに入っていないアプリのバナーはすべてここに表示されます。";
 

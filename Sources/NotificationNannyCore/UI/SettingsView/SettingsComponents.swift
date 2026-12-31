@@ -141,19 +141,68 @@ struct SettingsScaleSlider: View {
     }
 }
 
-/// How strongly a background color covers the glass; 100% is exactly the color picked.
+/// How strongly a background color covers the glass; 100% is exactly the color picked. The
+/// preview beside it draws the color on the banners' own glass over a light and a dark
+/// backdrop, so below 100% it shows how much the backdrop changes the color.
 struct TintStrengthSlider: View {
+    let color: Color
     @Binding var value: Double
+    @ObservedObject private var loc = LocalizationManager.shared
 
     var body: some View {
-        HStack(spacing: 8) {
-            LocalizedText("Strength").font(.caption2).foregroundStyle(.secondary)
-            Slider(value: $value, in: BannerTint.minimumStrength...1)
-                .onChange(of: value) { _, v in if v != 1, abs(v - 1) < 0.02 { value = 1 } }
-                .controlSize(.mini)
-            Text("\(Int((value * 100).rounded()))%")
-                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).frame(width: 38, alignment: .trailing)
+        HStack(spacing: 14) {
+            TintPreview(tint: color.opacity(value))
+                .help(loc.string("How it looks over a light and a dark background."))
+            VStack(spacing: 2) {
+                HStack {
+                    LocalizedText("Strength")
+                    Spacer()
+                    Text("\(Int((value * 100).rounded()))%").monospacedDigit()
+                }
+                .font(.caption2).foregroundStyle(.secondary)
+                Slider(value: $value, in: BannerTint.minimumStrength...1)
+                    .onChange(of: value) { _, v in if v != 1, abs(v - 1) < 0.02 { value = 1 } }
+                    .controlSize(.mini)
+                HStack {
+                    LocalizedText("Glass")
+                    Spacer()
+                    LocalizedText("Exact color")
+                }
+                .font(.caption2).foregroundStyle(.tertiary)
+            }
         }
+    }
+}
+
+/// A small banner on real banner glass, half over a light backdrop and half over a dark one.
+struct TintPreview: View {
+    let tint: Color
+    static let size = CGSize(width: 112, height: 54)
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        ZStack {
+            HStack(spacing: 0) {
+                Color(white: 0.92)
+                Color(white: 0.12)
+            }
+            BannerGlass(shape: shape, cornerRadius: 10, tint: tint)
+                .overlay(alignment: .leading) {
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(.white.opacity(0.55)).frame(width: 18, height: 18)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Capsule().fill(.white.opacity(0.7)).frame(width: 40, height: 4)
+                            Capsule().fill(.white.opacity(0.45)).frame(width: 28, height: 4)
+                        }
+                    }
+                    .padding(.leading, 8)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 
@@ -330,9 +379,15 @@ enum SettingsColors {
                abs(ca.blueComponent  - cb.blueComponent)  < 0.03
     }
 
-    /// A picked color, keeping the strength the previous one had.
     static func tint(of color: Color, strength: Double = 1) -> BannerTint {
         BannerTint(color, strength: strength)
+    }
+
+    /// A picked background color at the strength BannerTint.strength(pickingPreset:) gives it.
+    static func background(_ color: Color, preset: Bool, previous: BannerTint?) -> BannerTint {
+        let previousWasPreset = previous.map { p in presets.contains { isMatch($0.1, p.color) } } ?? false
+        return BannerTint(color, strength: BannerTint.strength(pickingPreset: preset, previous: previous,
+                                                               previousWasPreset: previousWasPreset))
     }
 }
 
@@ -385,6 +440,8 @@ struct ColorSwatchRow<Leading: View>: View {
     var showsDefault = true
     var presets = SettingsColors.presets
     var defaultHelpKey = "Default"
+    /// Presets go here when set, so a background can start them glassy; otherwise to onPick.
+    var onPickPreset: ((Color) -> Void)? = nil
     let onDefault: () -> Void
     let onPick: (Color) -> Void
     @ViewBuilder var leading: () -> Leading
@@ -399,7 +456,7 @@ struct ColorSwatchRow<Leading: View>: View {
             }
             ForEach(presets, id: \.0) { name, color in
                 ColorSwatch(selected: current.map { SettingsColors.isMatch(color, $0) } == true,
-                            help: loc.string(name), action: { onPick(color) }) {
+                            help: loc.string(name), action: { (onPickPreset ?? onPick)(color) }) {
                     Circle().fill(color)
                         .overlay(Circle().strokeBorder(Color.nannyRaised(0.35), lineWidth: 1))
                 }
@@ -416,10 +473,10 @@ struct ColorSwatchRow<Leading: View>: View {
 
 extension ColorSwatchRow where Leading == EmptyView {
     init(isDefault: Bool, current: Color?, presets: [(String, Color)] = SettingsColors.presets,
-         defaultHelpKey: String = "Default",
+         defaultHelpKey: String = "Default", onPickPreset: ((Color) -> Void)? = nil,
          onDefault: @escaping () -> Void, onPick: @escaping (Color) -> Void) {
-        self.init(isDefault: isDefault, current: current, presets: presets,
-                  defaultHelpKey: defaultHelpKey, onDefault: onDefault, onPick: onPick) { EmptyView() }
+        self.init(isDefault: isDefault, current: current, presets: presets, defaultHelpKey: defaultHelpKey,
+                  onPickPreset: onPickPreset, onDefault: onDefault, onPick: onPick) { EmptyView() }
     }
 }
 

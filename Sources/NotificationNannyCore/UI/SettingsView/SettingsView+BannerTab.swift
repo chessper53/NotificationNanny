@@ -49,10 +49,11 @@ struct BannerTabView: View {
                 SettingsCardHeader("Background Color")
                 ColorSwatchRow(isDefault: !settings.hasBannerColor,
                                current: settings.hasBannerColor ? settings.bannerColor : nil,
+                               onPickPreset: { settings.bannerTint = SettingsColors.background($0, preset: true, previous: settings.bannerTint) },
                                onDefault: { settings.clearBannerColor() },
-                               onPick: { settings.bannerColor = $0 })
+                               onPick: { settings.bannerTint = SettingsColors.background($0, preset: false, previous: settings.bannerTint) })
                 if let tint = settings.bannerTint {
-                    TintStrengthSlider(value: Binding(get: { settings.bannerTint?.strength ?? tint.strength },
+                    TintStrengthSlider(color: tint.color, value: Binding(get: { settings.bannerTint?.strength ?? tint.strength },
                                                       set: { settings.bannerTint?.strength = $0 }))
                 }
                 SettingsNote(settings.hasBannerColor ? "Tint active. Custom renderer on" : "No tint")

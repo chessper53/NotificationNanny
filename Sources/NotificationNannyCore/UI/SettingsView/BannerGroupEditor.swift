@@ -95,16 +95,19 @@ struct BannerGroupEditor: View {
         SettingsCard {
             SettingsCardHeader("Background Color")
             ColorSwatchRow(isDefault: false, current: group.bannerTint?.color, showsDefault: false,
+                           onPickPreset: { color in
+                               update { $0.bannerTint = SettingsColors.background(color, preset: true, previous: $0.bannerTint) }
+                           },
                            onDefault: {},
                            onPick: { color in
-                               update { $0.bannerTint = SettingsColors.tint(of: color, strength: $0.bannerTint?.strength ?? 1) }
+                               update { $0.bannerTint = SettingsColors.background(color, preset: false, previous: $0.bannerTint) }
                            }) {
                 FollowChip(titleKey: "Same as All apps", selected: group.bannerTint == nil) {
                     update { $0.bannerTint = nil }
                 }
             }
             if let tint = group.bannerTint {
-                TintStrengthSlider(value: Binding(
+                TintStrengthSlider(color: tint.color, value: Binding(
                     get: { settings.group(by: group.id)?.bannerTint?.strength ?? tint.strength },
                     set: { v in update { $0.bannerTint?.strength = v } }
                 ))

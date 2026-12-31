@@ -46,14 +46,24 @@ jobs:
         # The harness must also work before this PR introduced visual review mode.
         # App Sources and Resources remain those of each respective revision.
         run: |
+          cp baseline/Tests/NotificationNannyTests/SettingsSnapshotTests.swift "$RUNNER_TEMP/BaseSnapshotTests.swift"
           cp current/Tests/NotificationNannyTests/SettingsSnapshotTests.swift baseline/Tests/NotificationNannyTests/SettingsSnapshotTests.swift
           mkdir -p baseline/scripts/visual-tests
           cp current/scripts/visual-tests/render.sh baseline/scripts/visual-tests/render.sh
           cp current/scripts/test.sh baseline/scripts/test.sh
       - name: Render base revision
-        timeout-minutes: 8
+        timeout-minutes: 12
         working-directory: baseline
-        run: scripts/visual-tests/render.sh "$GITHUB_WORKSPACE/artifacts/baseline"
+        shell: bash
+        # A harness that captures a view this PR adds cannot build on the base. The base then
+        # renders with its own harness, and the new captures show as added.
+        run: |
+          if ! scripts/visual-tests/render.sh "$GITHUB_WORKSPACE/artifacts/baseline"; then
+            echo "::warning::The PR's capture harness does not build on the base revision; rendering the base with its own."
+            cp "$RUNNER_TEMP/BaseSnapshotTests.swift" Tests/NotificationNannyTests/SettingsSnapshotTests.swift
+            rm -rf "$GITHUB_WORKSPACE/artifacts/baseline"
+            scripts/visual-tests/render.sh "$GITHUB_WORKSPACE/artifacts/baseline"
+          fi
       - name: Render proposed revision
         timeout-minutes: 8
         working-directory: current

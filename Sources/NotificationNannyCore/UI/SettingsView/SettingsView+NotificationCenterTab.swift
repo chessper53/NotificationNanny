@@ -171,6 +171,12 @@ struct NotificationCenterTabView: View {
 
     // MARK: Colors
 
+    private func pickBackground(_ color: Color, preset: Bool) {
+        settings.customNotificationCenterOwnBackground = true
+        settings.customNotificationCenterTint = SettingsColors.background(
+            color, preset: preset, previous: settings.customNotificationCenterTint)
+    }
+
     private var backgroundCard: some View {
         let own = settings.customNotificationCenterOwnBackground
         let tint = settings.customNotificationCenterTint
@@ -179,21 +185,18 @@ struct NotificationCenterTabView: View {
             ColorSwatchRow(isDefault: own && tint == nil,
                            current: own ? tint?.color : nil,
                            defaultHelpKey: "No tint: the system's look.",
+                           onPickPreset: { pickBackground($0, preset: true) },
                            onDefault: {
                                settings.customNotificationCenterOwnBackground = true
                                settings.customNotificationCenterTint = nil
                            },
-                           onPick: {
-                               settings.customNotificationCenterOwnBackground = true
-                               settings.customNotificationCenterTint = SettingsColors.tint(
-                                   of: $0, strength: settings.customNotificationCenterTint?.strength ?? 1)
-                           }) {
+                           onPick: { pickBackground($0, preset: false) }) {
                 FollowChip(titleKey: "Same as banners", selected: !own) {
                     settings.customNotificationCenterOwnBackground = false
                 }
             }
             if own, let tint {
-                TintStrengthSlider(value: Binding(
+                TintStrengthSlider(color: tint.color, value: Binding(
                     get: { settings.customNotificationCenterTint?.strength ?? tint.strength },
                     set: { settings.customNotificationCenterTint?.strength = $0 }
                 ))

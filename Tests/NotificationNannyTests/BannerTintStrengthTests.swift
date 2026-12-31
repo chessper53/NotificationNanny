@@ -80,6 +80,29 @@ struct BannerTintStrengthTests {
         #expect(abs((alpha(reloaded.effectiveBannerColor(for: nil)) ?? 0) - 0.5) < 0.01)
     }
 
+    @Test func presetSwatch_startsGlassy_customPicker_startsExact() {
+        let red = SettingsColors.presets[0].1, blue = SettingsColors.presets[5].1
+        #expect(SettingsColors.background(red, preset: true, previous: nil).strength == BannerTint.presetStrength)
+        #expect(BannerTint.presetStrength < 1)
+        let custom = Color(red: 0.4, green: 0.1, blue: 0.3)
+        #expect(SettingsColors.background(custom, preset: false, previous: nil).strength == 1)
+
+        // Switching kind starts over.
+        let glassyRed = SettingsColors.background(red, preset: true, previous: nil)
+        #expect(SettingsColors.background(custom, preset: false, previous: glassyRed).strength == 1)
+        let exactCustom = BannerTint(custom, strength: 1)
+        #expect(SettingsColors.background(blue, preset: true, previous: exactCustom).strength == BannerTint.presetStrength)
+    }
+
+    @Test func strengthYouChose_staysWithinTheSameKindOfPick() {
+        let red = SettingsColors.presets[0].1, blue = SettingsColors.presets[5].1
+        let tunedRed = BannerTint(red, strength: 0.85)
+        #expect(SettingsColors.background(blue, preset: true, previous: tunedRed).strength == 0.85)
+        let tunedCustom = BannerTint(Color(red: 0.4, green: 0.1, blue: 0.3), strength: 0.45)
+        #expect(SettingsColors.background(Color(red: 0.5, green: 0.1, blue: 0.3), preset: false,
+                                          previous: tunedCustom).strength == 0.45)
+    }
+
     @Test func clearingTheColor_resetsStrength() {
         let (s, _) = makeSettings()
         s.bannerTint = BannerTint(r: 0, g: 0, b: 1, strength: 0.3)

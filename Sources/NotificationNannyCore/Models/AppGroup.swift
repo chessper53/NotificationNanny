@@ -24,6 +24,17 @@ package struct BannerTint: Codable, Equatable {
 
     /// The least strength Settings offers, so a tint never disappears completely.
     package static let minimumStrength = 0.2
+    /// How strongly a preset swatch starts: enough glass shows through that it still reads as a
+    /// banner. The custom picker starts at exactly the color picked.
+    package static let presetStrength = 0.6
+
+    /// The strength a newly picked color starts at. Moving between presets, or between custom
+    /// colors, keeps the strength already chosen; switching from one kind to the other starts over.
+    package static func strength(pickingPreset: Bool, previous: BannerTint?, previousWasPreset: Bool) -> Double {
+        if let previous, previousWasPreset == pickingPreset { return previous.strength }
+        return pickingPreset ? presetStrength : 1
+    }
+
     /// How strongly banners showed a color before strength existed, so colors saved then look
     /// the same after updating.
     package static let legacyStrength = 0.55 * 0.45
