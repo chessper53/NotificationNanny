@@ -146,7 +146,7 @@ GROUPS_JSON+="]"
 defaults write "$DOMAIN" appGroups -data "$(printf '%s' "$GROUPS_JSON" | xxd -p | tr -d '\n')"
 
 echo "==> $POSITION offset ($X,$Y), auto-dismiss ${AUTO}s, $([[ $CUSTOM == 1 ]] && echo "custom, scale ${SCALE}" || echo native)$([[ $NEWEST_BOTTOM == 1 ]] && echo ", newest at the bottom")"
-# The self check only runs outside lab mode, so --self-check drops NN_LAB and marks a check due.
+# The self check only runs outside lab mode, so the self check option drops NN_LAB and marks a check due.
 LAB_ENV=(NN_LAB=1)
 if [[ $SELF_CHECK == 1 ]]; then
     LAB_ENV=()

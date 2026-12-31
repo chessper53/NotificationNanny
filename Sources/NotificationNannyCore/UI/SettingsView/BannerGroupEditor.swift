@@ -12,7 +12,7 @@ struct BannerScopeBar: View {
         GroupScopeBar(selection: $groupID, allTitleKey: "All apps",
                       groups: settings.appGroups.map {
                           .init(id: $0.id, name: $0.name, matchesKeywords: GroupMatcher.hasKeywords($0),
-                                hidesBanners: $0.hidesBanners == true)
+                                hidesBanners: $0.hidesItsBanners)
                       },
                       newTitleKey: "New exception group",
                       deleteHelpKey: "Delete exception group",
@@ -41,9 +41,10 @@ struct BannerGroupEditor: View {
                 GroupKeywordsCard(keywords: group.keywords, hasApps: !group.appNames.isEmpty) { words in
                     settings.setKeywords(words, forGroup: groupID)
                 }
-                hideCard(group)
+                // Only text can say which banners to hide; macOS hides a whole app's itself.
+                if GroupMatcher.hasKeywords(group) { hideCard(group) }
                 // A hidden banner shows nothing, so the cards about its look are left out.
-                if group.hidesBanners != true {
+                if !group.hidesItsBanners {
                     scaleCard(group)
                     backgroundCard(group)
                     animationCard(group)

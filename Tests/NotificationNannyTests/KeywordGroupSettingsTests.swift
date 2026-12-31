@@ -169,6 +169,20 @@ struct KeywordGroupSettingsTests {
         #expect(!s.hidesAnyBanners)
     }
 
+    @Test func hiding_needsKeywords_andComesBackWithThem() {
+        let (s, _) = makeSettings()
+        let slack = s.addGroup(name: "Slack")
+        s.addApp("Slack", toGroup: slack)
+        edit(s, slack) { $0.hidesBanners = true }
+        #expect(!s.hidesAnyBanners)
+        #expect(!s.hidesBanners(forGroupID: s.groupID(forApp: "Slack", text: text("Lunch?"))))
+        edit(s, slack) { $0.keywords = ["urgent"] }
+        #expect(s.hidesBanners(forGroupID: s.groupID(forApp: "Slack", text: text("Urgent: deploy"))))
+        edit(s, slack) { $0.keywords = nil }
+        #expect(!s.hidesAnyBanners)
+        #expect(s.group(by: slack)?.hidesBanners == true)
+    }
+
     // MARK: Backups
 
     @Test func export_roundTripsKeywordsAndHiding() throws {

@@ -581,10 +581,10 @@ package final class AppSettings: ObservableObject {
     }
 
     package func hidesBanners(forGroupID groupID: UUID?) -> Bool {
-        groupID.flatMap { group(by: $0) }?.hidesBanners == true
+        groupID.flatMap { group(by: $0) }?.hidesItsBanners == true
     }
 
-    package var hidesAnyBanners: Bool { appGroups.contains { $0.hidesBanners == true } }
+    package var hidesAnyBanners: Bool { appGroups.contains(where: \.hidesItsBanners) }
 
     func group(by id: UUID) -> AppGroup? {
         appGroups.first { $0.id == id }

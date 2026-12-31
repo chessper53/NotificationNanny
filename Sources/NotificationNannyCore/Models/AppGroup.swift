@@ -82,6 +82,9 @@ struct AppGroup: Identifiable, Codable, Equatable, NotificationMatchingGroup {
     var keywords: [String]?
     /// Keeps matching banners off screen; they stay in Notification Center. nil shows them.
     var hidesBanners: Bool?
+    /// Hiding needs keywords; for a whole app, macOS's own None alert style does it. A saved
+    /// value stays and applies again when keywords come back.
+    var hidesItsBanners: Bool { hidesBanners == true && GroupMatcher.hasKeywords(self) }
 
     var hasBannerColor: Bool { bannerTint != nil }
 
