@@ -384,4 +384,35 @@ struct AppSettingsTests {
         reloaded.targetDisplayID = 0
         #expect(reloaded.placement(for: screen) == .default)
     }
+
+    /// While display A is unplugged, B can get A's numeric ID; banners must not follow the number.
+    @Test func displayKnownByKey_isNotFoundByAReusedID() throws {
+        let screen = try #require(NSScreen.main)
+        #expect(AppSettings.resolveScreen(displayID: screen.displayID, stableKey: "unplugged-display") == nil)
+        #expect(AppSettings.resolveScreen(displayID: 999, stableKey: screen.stableDisplayKey) == screen)
+        // Settings from before stable keys still go by the number.
+        #expect(AppSettings.resolveScreen(displayID: screen.displayID, stableKey: nil) == screen)
+    }
+
+    @Test func preset_keepsTheDisplaysKey() throws {
+        let preset = Preset(name: "Desk", placements: [:], targetDisplayID: 3, targetDisplayUUID: "studio-display")
+        let decoded = try JSONDecoder().decode(Preset.self, from: JSONEncoder().encode(preset))
+        #expect(decoded.targetDisplayUUID == "studio-display")
+        let old = try JSONDecoder().decode(Preset.self, from: Data(#"{"id":"\#(UUID().uuidString)","name":"Old","placements":{},"targetDisplayID":3}"#.utf8))
+        #expect(old.targetDisplayUUID == nil && old.targetDisplayID == 3)
+    }
+
+    @Test func storedDisplayIDs_thatCantBeOne_readAsNone() throws {
+        #expect(AppSettings.displayID(-1) == 0)
+        #expect(AppSettings.displayID(Int(UInt32.max) + 1) == 0)
+        #expect(AppSettings.displayID(0) == 0)
+        #expect(AppSettings.displayID(69734662) == 69734662)
+        let name = "NotificationNannyTests_\(UUID().uuidString)"
+        let ud = try #require(UserDefaults(suiteName: name))
+        ud.set(-5, forKey: "customNotificationCenterDisplayID")
+        ud.set(Int(UInt32.max) + 7, forKey: "targetDisplayID")
+        let s = AppSettings(defaults: ud, knownAppsFileURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(name).json"))
+        #expect(s.targetDisplayID == 0 && s.customNotificationCenterDisplayID == 0)
+    }
 }

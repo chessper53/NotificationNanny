@@ -120,4 +120,10 @@ struct BannerDismissTimersTests {
         #expect(!NotificationRepositioner.listsEveryBanner(count: 1, hasCollapsedStack: true))
         #expect(!NotificationRepositioner.listsEveryBanner(count: 0, hasCollapsedStack: false))
     }
+
+    /// A menu or action holds a banner; once done it gets the time it had left, a few seconds at least.
+    @Test func releasedHold_resumesWithTheTimeLeft() {
+        #expect(CustomBannerManager.resumedDismissDelay(remaining: 9) == 9)
+        #expect(CustomBannerManager.resumedDismissDelay(remaining: 0.5) == 3)
+    }
 }

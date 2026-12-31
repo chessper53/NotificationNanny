@@ -10,7 +10,10 @@ extension NotificationRepositioner {
                 self.interactingBanners.insert(id)
                 self.customBannerManager.holdOpen(key: self.overlayKey(id))
                 let appActions = NotificationActions.appActions(of: el)
-                NCMenus.read(of: NCMenus.target(of: el), in: window, logger: self.logger) { items in
+                NCMenus.read(of: NCMenus.target(of: el), in: window, logger: self.logger) { [weak self] items in
+                    // The menu shows until it closes; then the banner times out again unless a
+                    // chosen action is still in use.
+                    defer { self?.endInteractionIfIdle(id) }
                     guard var items else { return }
                     if !withAppActions { items = NCMenuFilter.withoutAppActions(items, appActions: appActions) }
                     if !items.isEmpty { done(items) }
@@ -163,14 +166,38 @@ extension NotificationRepositioner {
         interactingBanners.insert(id)
         customBannerManager.holdOpen(key: overlayKey(id))
         logger.log("Banner action \(name)", tag: "Custom")
+        actingBanners.insert(id)
         let performed = bannerActions.perform(name, id: id, on: el) { [weak self] opensReply in
-            self?.refreshBannerContent(id: id)
-            if opensReply { self?.mirrorBannerReplies() }
+            guard let self else { return }
+            self.actingBanners.remove(id)
+            self.refreshBannerContent(id: id)
+            if opensReply {
+                self.replyingBanners.insert(id)
+                self.mirrorBannerReplies()
+            } else {
+                self.endInteraction(id)
+            }
         }
         if !performed {
+            actingBanners.remove(id)
             logger.log("Banner action \(name) not offered by the notification; it offers \(NotificationActions.appActions(of: el))",
                        level: .warn, tag: "Custom")
+            endInteraction(id)
         }
+    }
+
+    /// The banner is no longer in use: it times out again with the time it had left.
+    func endInteraction(_ id: String) {
+        interactingBanners.remove(id)
+        replyingBanners.remove(id)
+        bannerActions.forget(id)
+        customBannerManager.release(key: overlayKey(id))
+    }
+
+    /// After a menu closes: nothing chosen from it is still running or typing.
+    private func endInteractionIfIdle(_ id: String) {
+        guard !actingBanners.contains(id), !replyingBanners.contains(id) else { return }
+        endInteraction(id)
     }
 
     private func refreshBannerContent(id: String) {
@@ -187,7 +214,12 @@ extension NotificationRepositioner {
                 var replying = false
                 for id in self.interactingBanners {
                     guard let el = self.bannerElement(id: id) else { continue }
-                    if NotificationActions.replyField(in: el) != nil { replying = true }
+                    if NotificationActions.replyField(in: el) != nil {
+                        replying = true
+                    } else if self.replyingBanners.contains(id) {
+                        // The reply was sent or closed.
+                        self.endInteraction(id)
+                    }
                     self.refreshBannerContent(id: id)
                 }
                 if !replying {

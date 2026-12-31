@@ -234,7 +234,7 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "NotificationNanny kan een eigen lijst tonen als je op de klok klikt, in plaats van het paneel van Berichtencentrum. Je meldingen blijven in Berichtencentrum: dit is een andere weergave ervan, en alles wat je hier doet, gaat daarheen terug.";
 "Notification Center" = "Berichtencentrum";
 "Use NotificationNanny's Notification Center" = "Gebruik Berichtencentrum van NotificationNanny";
-"Automatically remove notifications older than the 25 newest" = "Verwijder automatisch meldingen ouder dan de 25 nieuwste";
+"Automatically remove each app's notifications past its 25 newest" = "Meldingen van elke app na de 25 nieuwste automatisch verwijderen";
 "List" = "Lijst";
 "App filter above your notifications" = "Appfilter boven je meldingen";
 "A row of apps above the list; click one to see only its notifications." = "Een rij apps boven de lijst; klik op een app om alleen de meldingen daarvan te zien.";

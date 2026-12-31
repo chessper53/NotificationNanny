@@ -156,7 +156,10 @@ package final class NotificationRepositioner: ObservableObject {
             }
             return
         }
-        teardownObserver()
+        // Restarting on the same Notification Center, as after a wake, its banners are the same:
+        // they keep their deadlines and their order in the pile.
+        let sameProcess = isObserving && ncPid > 0 && axController.currentProcessPid == ncPid
+        teardownObserver(keepingBannerState: sameProcess)
         sounds.reset()
 
         guard axController.start(onEvent: { [weak self] element, notification in
@@ -247,7 +250,7 @@ package final class NotificationRepositioner: ObservableObject {
         startObserving()
     }
 
-    private func teardownObserver() {
+    private func teardownObserver(keepingBannerState: Bool = false) {
         panelTakeover.stopClockShield()
         axController.stop()
         isObserving = false
@@ -256,9 +259,11 @@ package final class NotificationRepositioner: ObservableObject {
         generation.removeAll()
         overlayContent.removeAll()
         dismissedKeys.removeAll()
-        dismissTimers.cancelAll()
+        if !keepingBannerState {
+            dismissTimers.cancelAll()
+            bannerFirstSeen.removeAll()
+        }
         customPiles.removeAll()
-        bannerFirstSeen.removeAll()
         bannerAppNames.removeAll()
         bannerTexts.removeAll()
         hiddenBannerIDs.removeAll()
@@ -420,12 +425,26 @@ package final class NotificationRepositioner: ObservableObject {
     private func applySettingsChange() {
         panelTakeover.settingsChanged(enabled: customNotificationCenterEnabled)
         noteActiveState()
+        applyAutoDismissChange()
         placingFromSettings = true
         repositionVisibleWindows()
         placingFromSettings = false
         settingsSettleDebouncer.schedule(delay: 0.25) { [weak self] in
             self?.repositionVisibleWindows()
         }
+    }
+
+    private var appliedAutoDismiss: Double?
+
+    /// A new auto dismiss time applies to banners already up: off cancels their timers, another
+    /// time starts it afresh. Sweeps alone keep each banner's deadline.
+    private func applyAutoDismissChange() {
+        let seconds = settings?.autoDismissSeconds ?? 0
+        defer { appliedAutoDismiss = seconds }
+        guard let before = appliedAutoDismiss, before != seconds else { return }
+        dismissTimers.cancelAll()
+        customBannerManager.resetDismissTimers(autoDismissSeconds: seconds)
+        logger.log("Auto dismiss changed to \(Int(seconds))s — applied to banners already up", tag: "Banner")
     }
 
     /// Whether banners were being placed at the last check; see noteActiveState.
@@ -549,7 +568,8 @@ package final class NotificationRepositioner: ObservableObject {
         if !held.isEmpty { return false }
         if !dismissTimers.armedIDs.isEmpty || !closedBannerIDs.isEmpty || !expiredBannerIDs.isEmpty
             || !unreadableBannerSweeps.isEmpty
-            || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty || !placeholderBanners.isEmpty || !bannerTexts.isEmpty || !hiddenBannerIDs.isEmpty {
+            || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty || !placeholderBanners.isEmpty
+            || !interactingBanners.isEmpty || !bannerTexts.isEmpty || !hiddenBannerIDs.isEmpty {
             let refs = windows.flatMap { banners(in: $0) }
             let present = Set(refs.compactMap(\.id))
             let collapsed = refs.contains(where: \.isCollapsedStack)
@@ -558,6 +578,11 @@ package final class NotificationRepositioner: ObservableObject {
                 closedBannerIDs.formIntersection(present)
                 expiredBannerIDs.formIntersection(present)
             }
+            // Across every host at once: pruning per host dropped a reply going on in another.
+            for id in interactingBanners where !present.contains(id) { bannerActions.forget(id) }
+            interactingBanners.formIntersection(present)
+            actingBanners.formIntersection(present)
+            replyingBanners.formIntersection(present)
             // Keep hidden stack members' first seen times so expansion cannot reorder the pile.
             if !collapsed {
                 bannerFirstSeen = bannerFirstSeen.filter { present.contains($0.key) }
@@ -599,7 +624,9 @@ package final class NotificationRepositioner: ObservableObject {
 
     /// Sound new banners only; ignore panel history and arrivals while paused or disabled.
     private func playSounds(in windows: [AXUIElement]) {
-        guard let settings, settings.isActive, settings.playsAnySound else {
+        // A screen sharing pause counts as paused: banners are macOS's then, and so is the sound.
+        // Resetting takes the banners up when it ends as the baseline, so none plays late.
+        guard let settings, settings.isActive, settings.playsAnySound, !isPausedByEnvironment() else {
             sounds.reset()
             return
         }
@@ -724,8 +751,11 @@ package final class NotificationRepositioner: ObservableObject {
 
     /// Cache app names by banner after reading its labelled title to avoid repeated AX traversals.
     var bannerAppNames: [String: String] = [:]
-    /// Banner text for keyword groups, read once per banner; see notificationText(of:id:appName:).
-    var bannerTexts: [String: NotificationText] = [:]
+    /// Banner text for keyword groups, read until it settles; see notificationText(of:id:appName:).
+    var bannerTexts: [String: (text: NotificationText, settled: Bool)] = [:]
+    /// Banners whose chosen action hasn't reported back yet, and those with a reply open.
+    var actingBanners: Set<String> = []
+    var replyingBanners: Set<String> = []
     /// Banners a hiding group keeps off screen, logged once each.
     var hiddenBannerIDs: Set<String> = []
 

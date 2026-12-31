@@ -145,4 +145,19 @@ struct NCMenuTickTests {
         let retitled = NCPanelRow(id: "a", appName: "Mail", title: "y", subtitle: "", body: "", isStack: false)
         #expect(NCPanelSnapshot.build(from: [.row(retitled)]).layout == base.layout)
     }
+
+    /// With the app filter on, a section's clear must not press Notification Center's own button,
+    /// which would also clear the apps filtered out.
+    @Test func filteredSection_isNotTheWholeSection() {
+        func group(_ id: String, _ app: String) -> NCPanelSnapshot.Group {
+            NCPanelSnapshot.Group(id: id, appName: app, expanded: false,
+                                  rows: [NCPanelRow(id: id, appName: app, title: "t", subtitle: "", body: "", isStack: false)])
+        }
+        let full = NCPanelSnapshot.Section(id: 1, title: "Today", groups: [group("a", "Mail"), group("b", "Slack")])
+        var filtered = full
+        filtered.groups = filtered.groups.filter { $0.appName == "Mail" }
+        #expect(NCPanelTakeover.showsWholeSection(full, of: full))
+        #expect(!NCPanelTakeover.showsWholeSection(filtered, of: full))
+        #expect(!NCPanelTakeover.showsWholeSection(full, of: nil))
+    }
 }

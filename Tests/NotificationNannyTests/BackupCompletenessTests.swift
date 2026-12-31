@@ -38,6 +38,7 @@ struct BackupCompletenessTests {
         s.pauseWhileStreaming = true
         s.avoidNCPanel = false
         s.customNotificationCenter = true
+        s.pruneOldNotifications = true
         s.customNotificationCenterWidgets = true
         s.customNotificationCenterCover = true
         s.customNotificationCenterAppFilter = true
@@ -231,5 +232,28 @@ struct ResetAllSettingsTests {
         #expect(s.isSnoozed == false)
         // Preserve learned app names when resetting settings.
         #expect(s.knownAppNames == ["Slack"])
+    }
+
+    /// Cleanup closes real notifications, so a reset or an older backup must leave it off.
+    @Test func resetAndOlderBackups_turnCleanupOff() throws {
+        func makeSettings() -> (AppSettings, UserDefaults, String) {
+            let name = "NotificationNannyTests_\(UUID().uuidString)"
+            let ud = UserDefaults(suiteName: name)!
+            return (AppSettings(defaults: ud, knownAppsFileURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("\(name).json")), ud, name)
+        }
+        let (s, _, _) = makeSettings()
+        s.pruneOldNotifications = true
+        s.resetAllSettings()
+        #expect(!s.pruneOldNotifications)
+
+        let (source, _, _) = makeSettings()
+        var json = try #require(try JSONSerialization.jsonObject(with: source.exportData()) as? [String: Any])
+        json.removeValue(forKey: "pruneOldNotifications")
+        let older = try JSONSerialization.data(withJSONObject: json)
+        let (destination, _, _) = makeSettings()
+        destination.pruneOldNotifications = true
+        try destination.importData(older)
+        #expect(!destination.pruneOldNotifications)
     }
 }

@@ -234,7 +234,7 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "NotificationNanny puede mostrar su propia lista al hacer clic en el reloj, en lugar del Centro de notificaciones. Tus notificaciones siguen en el Centro de notificaciones: esto es otra vista de ellas, y todo lo que hagas aquí se envía allí.";
 "Notification Center" = "Centro de notificaciones";
 "Use NotificationNanny's Notification Center" = "Usar el Centro de notificaciones de NotificationNanny";
-"Automatically remove notifications older than the 25 newest" = "Eliminar automáticamente las notificaciones más antiguas que las 25 más recientes";
+"Automatically remove each app's notifications past its 25 newest" = "Eliminar automáticamente las notificaciones de cada app más allá de sus 25 más recientes";
 "List" = "Lista";
 "App filter above your notifications" = "Filtro por app sobre las notificaciones";
 "A row of apps above the list; click one to see only its notifications." = "Una fila de apps sobre la lista; haz clic en una para ver solo sus notificaciones.";

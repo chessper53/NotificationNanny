@@ -3,9 +3,10 @@ import AppKit
 
 /// Which exception group a banner uses, by its app and its text, and whether that group hides it.
 extension NotificationRepositioner {
-    /// Cached once read: a banner keeps its text while it is up.
+    /// Cached once settled: a banner keeps its text while it is up, but its body can turn up a
+    /// moment after its title, and a keyword in it must still count.
     func notificationText(of banner: AXUIElement, id: String?, appName: String?) -> NotificationText? {
-        if let id, let known = bannerTexts[id] { return known }
+        if let id, let known = bannerTexts[id], known.settled { return known.text }
         let lines = banner.identifiedTextValues()
         let text: NotificationText?
         if let title = lines["title"] {
@@ -14,9 +15,20 @@ extension NotificationRepositioner {
             text = banner.stringAttribute("AXAttributedDescription")
                 .flatMap { NotificationText.fromDescription($0, appName: appName) }
         }
-        if let id, let text { bannerTexts[id] = text }
+        if let id, let text {
+            let age = bannerFirstSeen[id].map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0
+            bannerTexts[id] = (text, Self.textSettled(text, age: age))
+        }
         return text
     }
+
+    /// A read with a body is complete; one without is trusted only once the banner has been up a
+    /// moment, since many notifications have no body at all.
+    nonisolated static func textSettled(_ text: NotificationText, age: Double) -> Bool {
+        !text.body.isEmpty || age >= textSettleTime
+    }
+
+    nonisolated static let textSettleTime: Double = 1
 
     /// The group a banner's settings come from; nil for All apps.
     func groupID(ofBanner banner: AXUIElement, id: String?, appName: String?) -> UUID? {

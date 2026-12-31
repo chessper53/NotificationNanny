@@ -185,4 +185,12 @@ struct GroupMatcherTests {
         #expect(first != second)
         #expect(first.count == "Test #00000".count && second.count == first.count)
     }
+
+    /// A title read before its body arrives is read again, so a keyword in the body still hides it.
+    @Test func titleWithoutBody_isReadAgainAtFirst() {
+        let titleOnly = NotificationText(title: "Build finished")
+        #expect(!NotificationRepositioner.textSettled(titleOnly, age: 0.2))
+        #expect(NotificationRepositioner.textSettled(titleOnly, age: NotificationRepositioner.textSettleTime))
+        #expect(NotificationRepositioner.textSettled(NotificationText(title: "Build", body: "secret"), age: 0))
+    }
 }
