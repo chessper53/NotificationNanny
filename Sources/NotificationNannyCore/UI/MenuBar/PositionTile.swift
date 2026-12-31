@@ -359,8 +359,33 @@ package enum TestNotification {
     static func send() -> String {
         let stamp = Int(Date().timeIntervalSince1970) % 100000
         let title = "Test #\(stamp)"
-        dispatch(title: title, body: "Thank you for using NotificationNanny!")
+        Task { @MainActor in
+            await dispatch(title: title, body: LocalizationManager.shared.string("Thank you for using NotificationNanny!"))
+        }
         return title
+    }
+
+    /// How a notification was posted, so a check knows whether a missing banner means anything.
+    package enum Route: Equatable {
+        case notificationCenter(showsBanners: Bool)
+        case script
+        /// Not posted: the app may not notify and the caller refused the script fallback.
+        case notSent
+    }
+
+    /// Posts with a known identifier so the caller can remove exactly this notification later.
+    /// Without `allowScript`, an app that may not notify posts nothing, since a Script Editor
+    /// notification can't be removed again.
+    @MainActor
+    static func send(title: String, body: String, identifier: String, askPermission: Bool,
+                     allowScript: Bool) async -> Route {
+        await dispatch(title: title, body: body, identifier: identifier, askPermission: askPermission,
+                       allowScript: allowScript)
+    }
+
+    static func removeDelivered(identifier: String) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
     }
 
     /// Posts a short burst to exercise rapid notification races from Diagnostics.
@@ -376,7 +401,7 @@ package enum TestNotification {
 
     /// Posts arbitrary content through the normal path to exercise extraction and layout.
     static func sendCustom(title: String, body: String) {
-        dispatch(title: title, body: body)
+        Task { @MainActor in await dispatch(title: title, body: body) }
     }
 
     /// Escapes a string for an AppleScript quoted literal.
@@ -385,37 +410,43 @@ package enum TestNotification {
          .replacingOccurrences(of: "\"", with: "\\\"")
     }
 
-    private static func dispatch(title: String, body: String) {
+    @MainActor @discardableResult
+    private static func dispatch(title: String, body: String, identifier: String = UUID().uuidString,
+                                 askPermission: Bool = true, allowScript: Bool = true) async -> Route {
+        let script = "display notification \"\(escapeAS(body))\" with title \"\(escapeAS(title))\""
         // Native notifications require a bundle identifier; tests and swift run must use osascript.
         guard Bundle.main.bundleIdentifier != nil else {
-            run(script: "display notification \"\(escapeAS(body))\" with title \"\(escapeAS(title))\"")
-            return
+            guard allowScript else { return .notSent }
+            run(script: script)
+            return .script
         }
-        Task { @MainActor in
-            let center = UNUserNotificationCenter.current()
-            let status = await center.notificationSettings().authorizationStatus
-            var authorized = status == .authorized
-            if status == .notDetermined {
-                // A user requested a test; ask now if the initial permission request is still
-                // unanswered.
-                authorized = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-            }
-            guard authorized else {
-                NannyLogger.shared.log("TestNotification: no notification permission, sent via osascript (shows as Script Editor)")
-                run(script: "display notification \"\(escapeAS(body))\" with title \"\(escapeAS(title))\"")
-                return
-            }
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
-            do {
-                try await UNUserNotificationCenter.current().add(request)
-                NannyLogger.shared.log("TestNotification: delivered via UNUserNotificationCenter")
-            } catch {
-                NannyLogger.shared.log("TestNotification: UNUserNotificationCenter failed (\(error.localizedDescription)) — falling back to osascript", level: .warn)
-                run(script: "display notification \"\(escapeAS(body))\" with title \"\(escapeAS(title))\"")
-            }
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        var authorized = settings.authorizationStatus == .authorized
+        if settings.authorizationStatus == .notDetermined, askPermission {
+            // A user requested a test; ask now if the initial permission request is still
+            // unanswered.
+            authorized = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        }
+        guard authorized else {
+            guard allowScript else { return .notSent }
+            NannyLogger.shared.log("TestNotification: no notification permission, sent via osascript (shows as Script Editor)")
+            run(script: script)
+            return .script
+        }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+        do {
+            try await center.add(request)
+            NannyLogger.shared.log("TestNotification: delivered via UNUserNotificationCenter")
+            let style = await center.notificationSettings().alertStyle
+            return .notificationCenter(showsBanners: style != .none)
+        } catch {
+            NannyLogger.shared.log("TestNotification: UNUserNotificationCenter failed (\(error.localizedDescription)) — falling back to osascript", level: .warn)
+            run(script: script)
+            return .script
         }
     }
 

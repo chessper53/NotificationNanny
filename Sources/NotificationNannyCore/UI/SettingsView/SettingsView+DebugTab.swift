@@ -50,6 +50,8 @@ struct DebugTabView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .settingsCardBackground()
 
+            SelfCheckCard(check: repositioner.selfCheck)
+
             CollapsibleSection(title: "Developer", systemImage: "hammer") {
                 EmptyView()
             } content: {

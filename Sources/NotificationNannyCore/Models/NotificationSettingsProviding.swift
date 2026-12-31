@@ -45,11 +45,19 @@ package protocol NotificationSettingsProviding: AnyObject {
     var settingsDidChange: AnyPublisher<Void, Never> { get }
     func placement(for appName: String?, screen: NSScreen) -> ScreenPlacement
     func placement(forGroupID groupID: UUID?, screen: NSScreen) -> ScreenPlacement
+    /// The exception group for a banner, by its app and text; see GroupMatcher. `text` is read
+    /// only when a group with keywords could take the app.
+    func groupID(forApp appName: String?, text: () -> NotificationText?) -> UUID?
+    func hidesBanners(forGroupID groupID: UUID?) -> Bool
+    /// Skips reading banner text for hiding when no group hides anything.
+    var hidesAnyBanners: Bool { get }
     func targetDisplay(for appName: String?) -> CGDirectDisplayID
     func targetDisplay(forGroupID groupID: UUID?) -> CGDirectDisplayID
     func recordAppName(_ name: String)
     /// What a notification from the app plays besides macOS's own sound, if anything.
     func notificationSound(for appName: String) -> (sound: String, volume: Double)?
+    func notificationSound(forApp appName: String,
+                           text: () -> NotificationText?) -> (sound: String, volume: Double)?
     var playsAnySound: Bool { get }
     func effectiveBannerScale(for appName: String?) -> Double
     func effectiveBannerScale(forGroupID groupID: UUID?) -> Double

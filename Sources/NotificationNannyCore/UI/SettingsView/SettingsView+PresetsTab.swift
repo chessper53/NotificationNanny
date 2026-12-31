@@ -67,7 +67,7 @@ struct PresetsTabView: View {
             }
             Button(loc.string("Cancel"), role: .cancel) { pendingApply = nil }
         } message: {
-            Text("“\(pendingApply?.name ?? "")” was saved with a different set of exception groups. Applying it will replace your current groups — this can't be undone.")
+            Text(String(format: loc.string("“%@” was saved with a different set of exception groups. Applying it replaces your current groups, and this can't be undone."), pendingApply?.name ?? ""))
         }
     }
 
@@ -101,7 +101,7 @@ struct PresetsTabView: View {
                     }
                 } label: {
                     Label(
-                        appliedPresetID == preset.id ? "Applied!" : preset.name,
+                        appliedPresetID == preset.id ? loc.string("Applied!") : preset.name,
                         systemImage: appliedPresetID == preset.id ? "checkmark" : ""
                     )
                     .animation(.easeInOut(duration: 0.15), value: appliedPresetID)

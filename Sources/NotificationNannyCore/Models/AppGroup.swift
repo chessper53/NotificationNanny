@@ -59,7 +59,7 @@ package struct BannerTint: Codable, Equatable {
     package var background: Color { color.opacity(strength) }
 }
 
-struct AppGroup: Identifiable, Codable, Equatable {
+struct AppGroup: Identifiable, Codable, Equatable, NotificationMatchingGroup {
     var id: UUID
     var name: String
     var appNames: [String]
@@ -77,6 +77,14 @@ struct AppGroup: Identifiable, Codable, Equatable {
     /// nil means inherit the global banner animation from AppSettings.
     var bannerAnimation: BannerAnimation?
     var bannerRedaction: BannerRedaction?
+    /// Words that narrow the group to notifications containing one; nil matches by app alone.
+    /// See GroupMatcher.
+    var keywords: [String]?
+    /// Keeps matching banners off screen; they stay in Notification Center. nil shows them.
+    var hidesBanners: Bool?
+    /// Hiding needs keywords; for a whole app, macOS's own None alert style does it. A saved
+    /// value stays and applies again when keywords come back.
+    var hidesItsBanners: Bool { hidesBanners == true && GroupMatcher.hasKeywords(self) }
 
     var hasBannerColor: Bool { bannerTint != nil }
 
@@ -85,7 +93,8 @@ struct AppGroup: Identifiable, Codable, Equatable {
          targetDisplayUUID: String? = nil,
          bannerScale: Double? = nil, bannerMode: BannerMode? = nil,
          bannerTint: BannerTint? = nil, bannerAnimation: BannerAnimation? = nil,
-         bannerRedaction: BannerRedaction? = nil) {
+         bannerRedaction: BannerRedaction? = nil,
+         keywords: [String]? = nil, hidesBanners: Bool? = nil) {
         self.id = id
         self.name = name
         self.appNames = appNames
@@ -97,11 +106,14 @@ struct AppGroup: Identifiable, Codable, Equatable {
         self.bannerTint = bannerTint
         self.bannerAnimation = bannerAnimation
         self.bannerRedaction = bannerRedaction
+        self.keywords = keywords
+        self.hidesBanners = hidesBanners
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, appNames, placement, targetDisplayID, targetDisplayUUID
         case bannerScale, bannerMode, bannerTint, bannerAnimation, bannerRedaction
+        case keywords, hidesBanners
         // Decode only: migrate legacy RGB keys.
         case bannerColorR, bannerColorG, bannerColorB
     }
@@ -118,6 +130,8 @@ struct AppGroup: Identifiable, Codable, Equatable {
         bannerMode      = try c.decodeIfPresent(BannerMode.self, forKey: .bannerMode)
         bannerAnimation = try c.decodeIfPresent(BannerAnimation.self, forKey: .bannerAnimation)
         bannerRedaction = try c.decodeIfPresent(BannerRedaction.self, forKey: .bannerRedaction)
+        keywords        = try c.decodeIfPresent([String].self, forKey: .keywords)
+        hidesBanners    = try c.decodeIfPresent(Bool.self, forKey: .hidesBanners)
         if let tint = try c.decodeIfPresent(BannerTint.self, forKey: .bannerTint) {
             bannerTint = tint
         } else if let r = try c.decodeIfPresent(Double.self, forKey: .bannerColorR),
@@ -142,5 +156,7 @@ struct AppGroup: Identifiable, Codable, Equatable {
         try c.encodeIfPresent(bannerTint,  forKey: .bannerTint)
         try c.encodeIfPresent(bannerAnimation, forKey: .bannerAnimation)
         try c.encodeIfPresent(bannerRedaction, forKey: .bannerRedaction)
+        try c.encodeIfPresent(keywords, forKey: .keywords)
+        try c.encodeIfPresent(hidesBanners, forKey: .hidesBanners)
     }
 }

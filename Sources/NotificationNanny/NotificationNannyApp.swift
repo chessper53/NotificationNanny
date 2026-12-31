@@ -21,6 +21,8 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
     let launchAtLogin: LaunchAtLogin
 
     private var statusItem: NSStatusItem?
+    private let updateDot = UpdateDotView()
+    private let updates = UpdateAvailability.shared
     private var settingsWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
 
@@ -60,8 +62,15 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
             UNUserNotificationCenter.current().delegate = NotificationDisplayDelegate.shared
         }
         Task { @MainActor [weak self] in self?.autoEnableLoginItemIfNeeded() }
+        let env = ProcessInfo.processInfo.environment
+        // Scripted runs post their own notifications; a check would get in their way.
+        if Bundle.main.bundleIdentifier != nil, env["NN_E2E_DIRECTORY"] == nil, env["NN_LAB"] != "1" {
+            repositioner.startSelfCheckAfterLaunch()
+        }
+        WhatsNewModel.shared.noteLaunch()
         setupStatusItem()
         observePermission()
+        updates.startSchedule()
         observeColorPanelActivation()
         NSApp.delegate = self
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -73,6 +82,12 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         guard let button = statusItem?.button else { return }
+        button.addSubview(updateDot)
+        let offset = UpdateDot.offsetFromButtonCenter(glyphSize: Self.glyphSize)
+        NSLayoutConstraint.activate([
+            updateDot.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: offset.dx),
+            updateDot.centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: offset.dy),
+        ])
         updateStatusIcon()
         button.action = #selector(statusItemClicked)
         button.target = self
@@ -93,18 +108,31 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
             .receive(on: DispatchQueue.main)
             .sink { [weak self] hide in self?.statusItem?.isVisible = !hide }
             .store(in: &cancellables)
+        updates.$newerVersion
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateStatusIcon() }
+            .store(in: &cancellables)
     }
+
+    private static let glyphSize = NSSize(width: 20, height: 20)
 
     private func updateStatusIcon() {
         let glyph = NannyGlyph.forState(
             hasPermission: repositioner.hasAccessibilityPermission,
             isActive: settings.isActive
         )
-        let img = glyph.image(pointSize: 20)
+        guard var img = glyph.image(pointSize: Self.glyphSize.width)
             ?? NSImage(systemSymbolName: glyph.fallbackSymbolName, accessibilityDescription: nil)
-        img?.isTemplate = true
-        img?.accessibilityDescription = "NotificationNanny"
+        else { return }
+        img.isTemplate = true
+        img.accessibilityDescription = "NotificationNanny"
+        let hasUpdate = updates.newerVersion != nil
+        if hasUpdate {
+            img.size = Self.glyphSize
+            img = UpdateDot.cutOut(img)
+        }
         statusItem?.button?.image = img
+        updateDot.isHidden = !hasUpdate
     }
 
     @objc private func statusItemClicked() {
@@ -122,6 +150,22 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
 
         // Use the current localization bundle so language changes apply without relaunching.
         let loc = LocalizationManager.shared
+
+        if let warning = repositioner.selfCheck.warning {
+            addSelfCheckWarning(to: menu, version: warning.os.version, loc: loc)
+        }
+        if repositioner.bannersUnreadable {
+            addUnreadableBannersWarning(to: menu, loc: loc)
+        }
+
+        if let newer = updates.newerVersion {
+            let item = NSMenuItem(title: String(format: loc.string("Update to %@…"), newer),
+                                  action: #selector(openSettingsFromMenu), keyEquivalent: "")
+            item.target = self
+            item.image = UpdateDot.menuImage()
+            menu.addItem(item)
+            menu.addItem(.separator())
+        }
 
         if settings.isSnoozed, let until = settings.snoozedUntil {
             let format = loc.string("Resume (paused until %@)")
@@ -162,6 +206,56 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
 
         statusItem?.menu = menu
         statusItem?.button?.performClick(nil)
+    }
+
+    private func addSelfCheckWarning(to menu: NSMenu, version: String, loc: LocalizationManager) {
+        let header = NSMenuItem(title: String(format: loc.string("NotificationNanny may not work on macOS %@"), version),
+                                action: #selector(openSettingsFromMenu), keyEquivalent: "")
+        header.target = self
+        header.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        menu.addItem(header)
+        let running = repositioner.selfCheck.isRunning
+        let again = NSMenuItem(title: loc.string(running ? "Checking…" : "Run Check Again"),
+                               action: running ? nil : #selector(runSelfCheckFromMenu), keyEquivalent: "")
+        again.target = self
+        again.indentationLevel = 1
+        menu.addItem(again)
+        let report = NSMenuItem(title: loc.string("Report a Bug…"),
+                                action: #selector(reportSelfCheckFromMenu), keyEquivalent: "")
+        report.target = self
+        report.indentationLevel = 1
+        menu.addItem(report)
+        menu.addItem(.separator())
+    }
+
+    private func addUnreadableBannersWarning(to menu: NSMenu, loc: LocalizationManager) {
+        let header = NSMenuItem(title: loc.string("NotificationNanny can't see your banners right now"),
+                                action: #selector(openSettingsFromMenu), keyEquivalent: "")
+        header.target = self
+        header.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        header.toolTip = loc.string("Notification Center isn't showing its banners to Accessibility. Restarting your Mac or changing displays usually fixes this.")
+        menu.addItem(header)
+        let report = NSMenuItem(title: loc.string("Report a Bug…"),
+                                action: #selector(reportUnreadableBannersFromMenu), keyEquivalent: "")
+        report.target = self
+        report.indentationLevel = 1
+        menu.addItem(report)
+        menu.addItem(.separator())
+    }
+
+    @objc private func reportUnreadableBannersFromMenu() {
+        Diagnostics.openBugReport(settings: settings, repositioner: repositioner, launchAtLogin: launchAtLogin,
+                                  title: "Bug: banners not visible to Accessibility on macOS \(OSRelease.current.version)")
+    }
+
+    @objc private func runSelfCheckFromMenu() {
+        repositioner.selfCheck.runNow()
+    }
+
+    @objc private func reportSelfCheckFromMenu() {
+        let version = repositioner.selfCheck.lastResult?.os.version ?? OSRelease.current.version
+        Diagnostics.openBugReport(settings: settings, repositioner: repositioner, launchAtLogin: launchAtLogin,
+                                  title: "Bug: self check failed on macOS \(version)")
     }
 
     private static let menuTimeFormatter: DateFormatter = {

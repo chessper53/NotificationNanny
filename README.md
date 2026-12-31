@@ -40,11 +40,6 @@
 Click the bell icon in your menu bar and grant Accessibility permission. Update later with
 `brew update && brew upgrade --cask notificationnanny`.
 
-If you installed before 8.0.5 and `brew update` shows an error for this tap, run this once:
-
-    git -C "$(brew --repo chessper53/notificationnanny)" fetch origin
-    git -C "$(brew --repo chessper53/notificationnanny)" reset --hard origin/main
-
 **Manually**
 
 1. Download the [latest release](https://github.com/chessper53/NotificationNanny/releases/latest) and open the zip.
@@ -60,7 +55,7 @@ If you installed before 8.0.5 and `brew update` shows an error for this tap, run
 - Reply right in a custom banner, which keeps the app's own buttons.
 - Click the clock for a Notification Center of your own. It copies the system's and uses your colours, and you choose its size, side and screen. It can filter by app and show your widgets too.
 - Save up to 5 presets, switch between them in one click, and back up or import your settings.
-- App support in English, French, Spanish, German and Italian.
+- App support in English, French, Spanish, German, Italian, Dutch, Portuguese and Japanese.
 
 <p align="center">
   <img src="docs/screenshots/position.webp" width="270" alt="Position settings: drag the banner on a preview of your screen" />
@@ -83,6 +78,7 @@ NotificationNanny collects nothing. No data leaves your Mac and nothing is store
 
 - **Accessibility** is used only to observe and move notification windows on your machine.
 - **Screen Recording** is only requested if you turn on widgets or "Hide the native panel completely" in the custom Notification Center. It is used only to show those widgets and to cover the native panel while it opens. The pictures stay in memory and are never saved or sent anywhere.
+- **Update checks** ask GitHub for the newest version at most once a week and when Settings opens, sending nothing about you.
 
 ## How it works
 

@@ -74,11 +74,7 @@ struct HelpTabView: View {
     // MARK: Actions
 
     private func reportBug() {
-        let items = Diagnostics.collect(settings: settings, repositioner: repositioner, launchAtLogin: launchAtLogin)
-        // Full report on the clipboard covers logs too long to fit in the URL.
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(Diagnostics.fullReport(items), forType: .string)
-        if let url = Diagnostics.bugReportURL(items: items) { NSWorkspace.shared.open(url) }
+        Diagnostics.openBugReport(settings: settings, repositioner: repositioner, launchAtLogin: launchAtLogin)
         withAnimation(.easeInOut(duration: 0.15)) { bugReportPrepared = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             withAnimation(.easeInOut(duration: 0.3)) { bugReportPrepared = false }

@@ -8,13 +8,13 @@ private let axLog  = Logger(subsystem: "com.notificationnanny", category: "ax")
 
 /// NN_TIMING=1 writes AX sweep and snap durations to stderr for performance runs.
 private let nnTimingOn = ProcessInfo.processInfo.environment["NN_TIMING"] == "1"
-private func nnTiming(_ what: String, _ ms: Double) {
+func nnTiming(_ what: String, _ ms: Double) {
     guard nnTimingOn else { return }
     FileHandle.standardError.write(Data("timing: \(what) \(String(format: "%.3f", ms)) ms\n".utf8))
 }
 
 @MainActor
-private final class Debouncer {
+final class Debouncer {
     private var pending: DispatchWorkItem?
 
     func schedule(delay: TimeInterval, action: @escaping () -> Void) {
@@ -29,19 +29,22 @@ private final class Debouncer {
 package final class NotificationRepositioner: ObservableObject {
     @Published package private(set) var hasAccessibilityPermission: Bool
     @Published package private(set) var isObserving: Bool = false
+    /// Notification Center shows banners that Accessibility can't reach; see
+    /// NotificationRepositioner+StaleAccessibility.
+    @Published package internal(set) var bannersUnreadable = false
 
     private let permissionMonitor = AccessibilityPermissionMonitor()
-    private let resolver = AppNameResolver()
-    private var settings: (any NotificationSettingsProviding)?
+    let resolver = AppNameResolver()
+    var settings: (any NotificationSettingsProviding)?
     private var cancellables = Set<AnyCancellable>()
-    private let logger: NannyLogger
+    let logger: NannyLogger
 
     private let axController = AXObserverController()
 
     private lazy var sounds = NotificationSounds(logger: logger)
 
     /// Custom Notification Center; see NCPanelTakeover.
-    private lazy var panelTakeover: NCPanelTakeover = {
+    lazy var panelTakeover: NCPanelTakeover = {
         let takeover = NCPanelTakeover(logger: logger)
         takeover.pruneOldNotifications = { [weak self] in self?.settings?.pruneOldNotifications ?? false }
         // A display chosen in Settings; otherwise the one whose clock was clicked.
@@ -85,8 +88,8 @@ package final class NotificationRepositioner: ObservableObject {
         guard let settings else { return false }
         return settings.customNotificationCenter && settings.isActive
     }
-    private var ncApp: AXUIElement? { axController.ncApp }
-    private var ncPid: pid_t { axController.ncPid }
+    var ncApp: AXUIElement? { axController.ncApp }
+    var ncPid: pid_t { axController.ncPid }
 
     package init(logger: NannyLogger? = nil) {
         self.logger = logger ?? .shared
@@ -101,6 +104,7 @@ package final class NotificationRepositioner: ObservableObject {
             DistributedNotificationCenter.default().addObserver(
                 forName: Notification.Name("com.notificationnanny.lab.wake"), object: nil, queue: .main
             ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleSystemWake() } }
+            registerStaleAccessibilityLab()
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification,
@@ -192,7 +196,7 @@ package final class NotificationRepositioner: ObservableObject {
     }
 
     /// Environment pause state, checked for placement and by the watchdog.
-    private func isPausedByEnvironment() -> Bool {
+    func isPausedByEnvironment() -> Bool {
         guard let settings else { return false }
         if settings.pauseWhileStreaming, isCapturingThrottled() { return true }
         return false
@@ -230,7 +234,7 @@ package final class NotificationRepositioner: ObservableObject {
         }
     }
 
-    private func checkObserverAttachment(reason: String) {
+    func checkObserverAttachment(reason: String) {
         guard hasAccessibilityPermission else { return }
         let live = axController.currentProcessPid
         guard live > 0, live != axController.ncPid else { return }
@@ -255,6 +259,8 @@ package final class NotificationRepositioner: ObservableObject {
         customPiles.removeAll()
         bannerFirstSeen.removeAll()
         bannerAppNames.removeAll()
+        bannerTexts.removeAll()
+        hiddenBannerIDs.removeAll()
         bannerWidthsRead.removeAll()
         bannerContentHeights.removeAll()
         stackPresses.removeAll()
@@ -271,11 +277,11 @@ package final class NotificationRepositioner: ObservableObject {
         logger.log("Observer stopped", tag: "AX")
     }
 
-    private func findBannerElement(in el: AXUIElement, depth: Int = 0) -> AXUIElement? {
+    func findBannerElement(in el: AXUIElement, depth: Int = 0) -> AXUIElement? {
         resolver.findBannerElement(in: el, depth: depth)
     }
 
-    private func appName(for window: AXUIElement) -> String? {
+    func appName(for window: AXUIElement) -> String? {
         resolver.appName(for: window)
     }
 
@@ -308,6 +314,7 @@ package final class NotificationRepositioner: ObservableObject {
             nativePiles.removeValue(forKey: key)
             loggedSkippedKeys.remove(key)
             if let bound = testBannerWindow, CFEqual(bound, element) { testBannerWindow = nil }
+            dropFallbackHostIfDestroyed(element)
             stopScaleHammer()
             customBannerManager.dismiss(key: key)
             scheduleDestroySweep()
@@ -319,6 +326,7 @@ package final class NotificationRepositioner: ObservableObject {
             // Invalidate window name caches because successive banners reuse one host.
             resolver.invalidateAll()
             axLog.debug("handleAXEvent: layoutChanged — scheduling sweep")
+            if fakeStaleAccessibility != nil { fakeUnreadableArrival() }
             trackLayoutChange()
             return
         }
@@ -360,7 +368,7 @@ package final class NotificationRepositioner: ObservableObject {
         }
 
         axLog.debug("handleAXEvent: proceeding to repositionWindow")
-        repositionWindow(element)
+        repositionWindow(element, created: notification == kAXWindowCreatedNotification as String)
     }
 
     private let destroySweepDebouncer = Debouncer()
@@ -391,105 +399,13 @@ package final class NotificationRepositioner: ObservableObject {
     /// Sweep at the start and end; followPiles handles intermediate frames.
     private static let layoutTrackDelays: [Double] = [0.05, 0.8]
     private static let followDuration: Double = 0.8
-    /// Points per frame: 8 at 60 Hz gives 480 pt/s.
-    private static let maxFollowStep: CGFloat = 8
 
-    // MARK: Following macOS's slide
-
-    /// A native pile as the last sweep placed it, for following between sweeps.
-    private struct NativePile {
-        let window: AXUIElement
-        let placement: ScreenPlacement
-        let screen: NSScreen
-        var banners: [AXUIElement]
-        /// Last lowest banner; a change triggers a glide to the new resting place.
-        var lowest: AXUIElement? = nil
-        var gliding = false
-    }
-    private var nativePiles: [CFHashCode: NativePile] = [:]
+    var nativePiles: [CFHashCode: NativePile] = [:]
     /// Whether the last follow frame still moved a pile.
-    private var followMoved = false
-    private var followTimer: DispatchSourceTimer?
-    private var followUntil: Double = 0
+    var followMoved = false
+    var followTimer: DispatchSourceTimer?
+    var followUntil: Double = 0
 
-    /// Follow native pile motion each frame to keep the anchored bottom steady throughout the
-    /// slide.
-    private func followPiles(for duration: Double) {
-        followUntil = max(followUntil, ProcessInfo.processInfo.systemUptime + duration)
-        guard followTimer == nil else { return }
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(16), leeway: .milliseconds(2))
-        timer.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.followTick() }
-        }
-        timer.resume()
-        followTimer = timer
-    }
-
-    private func followTick() {
-        let started = DispatchTime.now().uptimeNanoseconds
-        defer { nnTiming("follow", Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000) }
-        // Finish any active glide even after the follow interval ends.
-        guard ProcessInfo.processInfo.systemUptime < followUntil || followMoved, !nativePiles.isEmpty else {
-            followTimer?.cancel()
-            followTimer = nil
-            return
-        }
-        // The panel opens inside the pile's window; following the pile would drag it along.
-        if isNCExpanded() {
-            nativePiles.removeAll()
-            return
-        }
-        followMoved = false
-        for key in Array(nativePiles.keys) { followPile(key) }
-    }
-
-    /// Anchor bottom and middle positions to the lowest banner, independent of new banners sliding
-    /// in above it.
-    private func followPile(_ key: CFHashCode) {
-        guard var pile = nativePiles[key] else { return }
-        switch pile.placement.position {
-        case .topLeft, .topCenter, .topRight: return
-        default: break
-        }
-        func frames() -> [CGRect]? {
-            var result: [CGRect] = []
-            for el in pile.banners {
-                guard let p = el.point(), let s = el.size() else { return nil }
-                result.append(CGRect(origin: p, size: s))
-            }
-            return result.isEmpty ? nil : result
-        }
-        var current = frames()
-        if current == nil {
-            // A banner left or arrived since the sweep; read the pile again.
-            pile.banners = resolver.findBannerElements(in: pile.window)
-            nativePiles[key] = pile
-            current = frames()
-        }
-        guard let rects = current, let first = rects.first,
-              let lowestIndex = rects.indices.max(by: { rects[$0].maxY < rects[$1].maxY }),
-              let host = pile.window.point() else { return }
-        let lowest = rects[lowestIndex].maxY
-        // Track motion exactly while the lowest banner is unchanged; glide when a new lowest
-        // changes the anchor.
-        let lowestBanner = pile.banners[lowestIndex]
-        if let previous = pile.lowest, !CFEqual(previous, lowestBanner) { pile.gliding = true }
-        pile.lowest = lowestBanner
-        defer { nativePiles[key] = pile }
-        var width = first.width
-        if width > Self.maxBannerWidth { width = Self.bannerSize.width }
-        let height = lowest - first.minY
-        let target = pile.placement.position.axStackOrigin(
-            stackSize: CGSize(width: width, height: height), screen: pile.screen,
-            xOffset: CGFloat(pile.placement.xOffset), yOffset: CGFloat(pile.placement.yOffset))
-        let dy = (target.y + height - lowest).rounded()
-        if abs(dy) <= Self.maxFollowStep { pile.gliding = false }
-        guard abs(dy) >= 1 else { return }
-        let step = pile.gliding ? max(-Self.maxFollowStep, min(Self.maxFollowStep, dy)) : dy
-        setWindowPosition(pile.window, to: CGPoint(x: host.x, y: host.y + step))
-        followMoved = true
-    }
     private let settingsSettleDebouncer = Debouncer()
     private var burstWorkItems: [DispatchWorkItem] = []
 
@@ -515,12 +431,12 @@ package final class NotificationRepositioner: ObservableObject {
     }
 
     /// Settings drags place immediately rather than gliding.
-    private var placingFromSettings = false
+    var placingFromSettings = false
 
     private static let burstDelays: [Double] = [0.03, 0.06, 0.1, 0.2, 0.4, 0.8, 1.5, 2.5]
 
     /// Retry placement while macOS lays out asynchronously; each burst cancels the previous one.
-    private func burstReposition() {
+    func burstReposition() {
         if let settings, !settings.isActive {
             customBannerManager.dismissAll()
             overlayContent.removeAll()
@@ -599,7 +515,7 @@ package final class NotificationRepositioner: ObservableObject {
 
     /// Returns whether any window had something to place.
     @discardableResult
-    private func repositionVisibleWindows() -> Bool {
+    func repositionVisibleWindows() -> Bool {
         guard sweepIfNotificationCenterAnswers() else { return false }
         let started = DispatchTime.now().uptimeNanoseconds
         sweepStarted = started
@@ -612,13 +528,11 @@ package final class NotificationRepositioner: ObservableObject {
                 logger.log("Notification Center slow to answer — a sweep took \(String(format: "%.1f", ms / 1000))s", level: .warn, tag: "AX")
             }
         }
-        guard let ncApp else {
+        guard ncApp != nil else {
             log.debug("repositionVisibleWindows: ncApp is nil, skipping")
             return false
         }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else {
+        guard let windows = sweepNCWindows() else {
             log.debug("repositionVisibleWindows: failed to get windows from ncApp")
             return false
         }
@@ -628,7 +542,7 @@ package final class NotificationRepositioner: ObservableObject {
         playSounds(in: windows)
         if !dismissTimers.armedIDs.isEmpty || !closedBannerIDs.isEmpty || !expiredBannerIDs.isEmpty
             || !unreadableBannerSweeps.isEmpty
-            || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty {
+            || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty || !bannerTexts.isEmpty || !hiddenBannerIDs.isEmpty {
             let refs = windows.flatMap { banners(in: $0) }
             let present = Set(refs.compactMap(\.id))
             dismissTimers.prune(keeping: present)
@@ -638,6 +552,8 @@ package final class NotificationRepositioner: ObservableObject {
             if !refs.contains(where: \.isCollapsedStack) {
                 bannerFirstSeen = bannerFirstSeen.filter { present.contains($0.key) }
                 bannerAppNames = bannerAppNames.filter { present.contains($0.key) }
+                bannerTexts = bannerTexts.filter { present.contains($0.key) }
+                hiddenBannerIDs.formIntersection(present)
                 bannerWidthsRead.formIntersection(present)
                 bannerContentHeights = bannerContentHeights.filter { present.contains($0.key) }
             }
@@ -649,6 +565,7 @@ package final class NotificationRepositioner: ObservableObject {
             return (w, t)
         }
         log.debug("repositionVisibleWindows: \(baseTargets.count) repositionable target(s)")
+        noteSweepTargets(baseTargets)
         for (i, (window, base)) in baseTargets.enumerated() {
             guard !sweepOverran else { break }
             if allExpired(window) {
@@ -670,17 +587,20 @@ package final class NotificationRepositioner: ObservableObject {
             sounds.reset()
             return
         }
-        let up = windows.filter { !isNCPanelOpen($0) }.flatMap { window in
-            banners(in: window).compactMap { ref in
-                ref.id.map { id in
-                    (id: id, appName: { AppNameResolver.appName(of: ref.element) })
-                }
-            }
+        let refs = windows.filter { !isNCPanelOpen($0) }.flatMap { banners(in: $0) }
+        let elements = Dictionary(refs.compactMap { ref in ref.id.map { ($0, ref.element) } },
+                                  uniquingKeysWith: { a, _ in a })
+        let up = refs.compactMap { ref in
+            ref.id.map { id in (id: id, appName: { AppNameResolver.appName(of: ref.element) }) }
         }
-        sounds.sweep(up, soundFor: settings.notificationSound(for:))
+        sounds.sweep(up) { app, id in
+            settings.notificationSound(forApp: app, text: {
+                elements[id].flatMap { self.notificationText(of: $0, id: id, appName: app) }
+            })
+        }
     }
 
-    private struct BannerRef {
+    struct BannerRef {
         let element: AXUIElement
         let id: String?
         /// Several Persistent banners folded into one; see `openCollapsedStacks`.
@@ -690,7 +610,7 @@ package final class NotificationRepositioner: ObservableObject {
     /// Share one AX banner traversal per window within a sweep to avoid repeated IPC.
     private var sweepBanners: [CFHashCode: [BannerRef]]?
 
-    private func banners(in window: AXUIElement) -> [BannerRef] {
+    func banners(in window: AXUIElement) -> [BannerRef] {
         let key = CFHash(window)
         if let cached = sweepBanners?[key] { return cached }
         let found = resolver.findBannerElements(in: window).map {
@@ -699,54 +619,6 @@ package final class NotificationRepositioner: ObservableObject {
         }
         if sweepBanners != nil { sweepBanners?[key] = found }
         return found
-    }
-
-    private func stackIndex(for window: AXUIElement, baseTarget: RepositionTarget) -> Int {
-        guard let ncApp else { return 0 }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return 0 }
-        var count = 0
-        for other in windows {
-            guard !CFEqual(other, window) else { break }
-            guard let t = targetOrigin(for: other, stackIndex: 0) else { continue }
-            if sameAnchor(t, baseTarget) { count += 1 }
-        }
-        return count
-    }
-
-    private func sameAnchor(_ a: RepositionTarget, _ b: RepositionTarget) -> Bool {
-        a.screen.displayID == b.screen.displayID && a.placement.position == b.placement.position
-    }
-
-    private func nextGeneration(for key: CFHashCode) -> Int {
-        let g = (generation[key] ?? 0) &+ 1
-        generation[key] = g
-        return g
-    }
-
-    private func isCurrentGeneration(_ gen: Int, for key: CFHashCode) -> Bool {
-        generation[key] == gen
-    }
-
-    private func effectiveTestGroup(for window: AXUIElement) -> UUID?? {
-        guard let pending = testGroupID else { return nil }
-        if let bound = testBannerWindow {
-            return CFEqual(bound, window) ? pending : nil
-        }
-        if let title = pendingTestTitle, bannerDescription(of: window)?.contains(title) == true {
-            testBannerWindow = window
-            return pending
-        }
-        return nil
-    }
-
-    private func bannerDescription(of window: AXUIElement) -> String? {
-        let el = findBannerElement(in: window) ?? window
-        var ref: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(el, "AXAttributedDescription" as CFString, &ref) == .success,
-              let val = ref, CFGetTypeID(val) == CFAttributedStringGetTypeID() else { return nil }
-        return CFAttributedStringGetString((val as! CFAttributedString)) as String
     }
 
     /// Cache screen sharing checks for half a second; each check walks the full system window list.
@@ -767,1611 +639,81 @@ package final class NotificationRepositioner: ObservableObject {
         return windows.contains { ($0[kCGWindowOwnerName as String] as? String) == "screensharing" }
     }
 
-    private static let bannerSize = CGSize(width: 372, height: 100)
-    private static let maxBannerWidth: CGFloat = 480
-    /// Taller AX banner readings are the host window, not a banner.
-    private static let maxBannerHeight: CGFloat = 600
-    private static let bannerInsetFromTopRight = CGPoint(x: 14, y: 14)
-    private static let stackGap: CGFloat = 8
-    private static let parkPoint = CGPoint(x: -9999, y: 0)
-    private var generation: [CFHashCode: Int] = [:]
-    private var lastSelfSetPositions: [CFHashCode: CGPoint] = [:]
-    private var lastRepositionAt: [CFHashCode: Date] = [:]
-    private var overlayContent: [CFHashCode: BannerContent] = [:]
+    var generation: [CFHashCode: Int] = [:]
+    var lastSelfSetPositions: [CFHashCode: CGPoint] = [:]
+    var lastRepositionAt: [CFHashCode: Date] = [:]
+    var overlayContent: [CFHashCode: BannerContent] = [:]
     /// Permanently parked hosts for legacy banners without identifiers; see closeBanner.
-    private var dismissedKeys: Set<CFHashCode> = []
-    private let dismissTimers = BannerDismissTimers()
-    /// A live overlay or one holding its slot until `leavingUntil`, in system uptime.
-    private struct PileSlot {
-        let id: String
-        var size: CGSize
-        /// Seconds the overlay takes to leave: its outro plus the fade after it.
-        var exit: Double
-        var leavingUntil: Double?
-        /// Keep a leaving overlay in its original pile.
-        var anchor: PileAnchor
-    }
-    private struct PileAnchor: Equatable {
-        let screen: NSScreen
-        let placement: ScreenPlacement
-    }
+    var dismissedKeys: Set<CFHashCode> = []
+    let dismissTimers = BannerDismissTimers()
     /// Custom overlays per NC window, top to bottom; see `syncCustomPile`.
-    private var customPiles: [CFHashCode: [PileSlot]] = [:]
+    var customPiles: [CFHashCode: [PileSlot]] = [:]
     /// Do not recreate overlays for closed banners while macOS finishes removing their AX elements.
-    private var closedBannerIDs: Set<String> = []
+    var closedBannerIDs: Set<String> = []
     /// Expired banners stay in Notification Center but have no visible overlay.
-    private var expiredBannerIDs: Set<String> = []
+    var expiredBannerIDs: Set<String> = []
     /// When each banner was first seen (system uptime), for ordering a custom pile.
-    private var bannerFirstSeen: [String: Double] = [:]
+    var bannerFirstSeen: [String: Double] = [:]
     /// Failed content reads before falling back to a plain overlay.
-    private var unreadableBannerSweeps: [String: Int] = [:]
-    private var loggedSkippedKeys: Set<CFHashCode> = []
+    var unreadableBannerSweeps: [String: Int] = [:]
+    var loggedSkippedKeys: Set<CFHashCode> = []
     /// targetOrigin runs many times per sweep; log the host's stack only when it changes.
-    private var lastLoggedHostBannerCount = 1
-    private var testGroupID: UUID?? = nil
-    private var testBannerWindow: AXUIElement? = nil
-    private var pendingTestTitle: String? = nil
-
-    private let customBannerManager = CustomBannerManager()
-
-    private var isDisplaySleeping = false
-    private var pendingWakeWindows: [AXUIElement] = []
-    private var lastWakeAt: Date?
-    private var lastScreenChangeAt: Date?
-
-    private func registerSleepWakeObservers() {
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.screensDidSleepNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleDisplaySleep() } }
-
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.screensDidWakeNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleDisplayWake() } }
-
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleSystemWake() } }
-
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleScreenParametersChange() } }
-    }
-
-    private let screenParamsDebouncer = Debouncer()
-
-    private func handleScreenParametersChange() {
-        lastScreenChangeAt = Date()
-        logger.log("Screen configuration changed — re-evaluating banner positions", tag: "System")
-        logScreenTopology(reason: "screen change")
-        screenParamsDebouncer.schedule(delay: 0.4) { [weak self] in self?.burstReposition() }
-    }
-
-    private func logScreenTopology(reason: String) {
-        let screens = NSScreen.screens
-        let forced = settings?.targetDisplayID ?? 0
-        logger.log("Displays after \(reason): \(screens.count) — forced target id=\(forced)", tag: "Display")
-        for screen in screens {
-            logger.log("  · \(screen.nannyLogDescriptor)", tag: "Display")
-        }
-    }
-
-    private func recentDisplayEventDescription() -> String? {
-        let now = Date()
-        let candidates: [(String, Date?)] = [("wake", lastWakeAt), ("screen change", lastScreenChangeAt)]
-        let recent = candidates
-            .compactMap { label, date -> (String, TimeInterval)? in
-                guard let date else { return nil }
-                let elapsed = now.timeIntervalSince(date)
-                return elapsed <= 5 ? (label, elapsed) : nil
-            }
-            .min { $0.1 < $1.1 }
-        guard let (label, elapsed) = recent else { return nil }
-        return "\(Int(elapsed * 1000))ms since last \(label)"
-    }
-
-    private func handleDisplaySleep() {
-        guard settings?.holdWhileAsleep == true else { return }
-        isDisplaySleeping = true
-        logger.log("Display sleeping — holding banners", tag: "System")
-        guard let ncApp else { return }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return }
-        var parkedBanners = 0
-        var skippedWidgets = 0
-        for window in windows {
-            if isProtectedWidget(window) { skippedWidgets += 1; continue }
-            setWindowPosition(window, to: Self.parkPoint)
-            parkedBanners += 1
-            if !pendingWakeWindows.contains(where: { CFEqual($0, window) }) {
-                pendingWakeWindows.append(window)
-            }
-        }
-        logger.log("Display sleep — parked \(parkedBanners) banner(s), left \(skippedWidgets) desktop widget(s) in place", tag: "Widget")
-    }
-
-    /// After system wake, reattach if the PID changed and sweep arrivals missed during sleep.
-    private func handleSystemWake() {
-        lastWakeAt = Date()
-        logger.log("System woke — checking NC attachment", tag: "System")
-        checkObserverAttachment(reason: "system wake")
-        burstReposition()
-        scheduleWakeRestart()
-    }
-
-    private var wakeRestartItem: DispatchWorkItem?
-    private var axEventsSinceWake = 0
-
-    /// Restart once after wake to recover suspected lost AX delivery; logs distinguish silence from
-    /// new arrivals.
-    private func scheduleWakeRestart() {
-        wakeRestartItem?.cancel()
-        axEventsSinceWake = 0
-        let atWake = bannersUpCount()
-        let item = DispatchWorkItem { [weak self] in
-            guard let self, self.isObserving else { return }
-            let now = self.bannersUpCount()
-            let deaf = now > atWake && self.axEventsSinceWake == 0
-            self.logger.log("Wake restart — banners \(atWake) at wake, \(now) now, \(self.axEventsSinceWake) AX event(s) in between\(deaf ? "; observer looked deaf" : "")",
-                            level: deaf ? .warn : .info, tag: "AX")
-            self.startObserving()
-        }
-        wakeRestartItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.wakeRestartDelay, execute: item)
-    }
-    private static let wakeRestartDelay: Double = 2
-
-    private func bannersUpCount() -> Int {
-        guard let ncApp else { return 0 }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return 0 }
-        return windows.reduce(0) { $0 + resolver.findBannerElements(in: $1).count }
-    }
-
-    private func handleDisplayWake() {
-        lastWakeAt = Date()
-        isDisplaySleeping = false
-        checkObserverAttachment(reason: "display wake")
-        guard !pendingWakeWindows.isEmpty else { return }
-        let queued = pendingWakeWindows
-        pendingWakeWindows = []
-        logger.log("Display woke — repositioning \(queued.count) held banner(s)", tag: "System")
-        logScreenTopology(reason: "wake")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            guard let self else { return }
-            for window in queued { self.repositionWindow(window) }
-            if let secs = self.settings?.autoDismissSeconds {
-                self.customBannerManager.resetDismissTimers(autoDismissSeconds: secs)
-            }
-        }
-    }
-
-    private var scaleTimer: DispatchSourceTimer?
-    private var activeBannerElement: AXUIElement? = nil
-    private var targetBannerSize: CGSize = .zero
-
-    /// Restore pending panel and banner hosts before quitting so later notifications remain
-    /// visible.
-    package func prepareForQuit() {
-        panelTakeover.releaseForQuit()
-        guard let ncApp else { return }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return }
-        let screens = Self.axScreenFrames
-        for window in windows where !isProtectedWidget(window) {
-            guard let p = window.point(), let size = window.size(),
-                  let home = Self.homeOrigin(forParked: p, size: size, screens: screens) else { continue }
-            setWindowPosition(window, to: home)
-            logger.log("Quitting — put Notification Center's window back from (\(Int(p.x)),\(Int(p.y))) to (\(Int(home.x)),\(Int(home.y)))", tag: "AX")
-        }
-    }
-
-    /// Restore a parked host to the screen at its x position, or the main screen if x is parked
-    /// too.
-    /// AX coordinates may be negative for visible screens; reject only hosts outside every screen.
-    static func homeOrigin(forParked p: CGPoint, size: CGSize, screens: [CGRect]) -> CGPoint? {
-        let frame = CGRect(origin: p, size: CGSize(width: max(size.width, 1), height: max(size.height, 1)))
-        // A single visible pixel row still counts as parked for widget capture.
-        let onScreen = screens.contains { s in
-            let i = s.intersection(frame)
-            return !i.isNull && i.width >= 8 && i.height >= 8
-        }
-        guard !onScreen, let main = screens.first else { return nil }
-        let across = screens.first { p.x >= $0.minX && p.x < $0.maxX }
-        let screen = across ?? main
-        return CGPoint(x: screen.minX, y: screen.minY)
-    }
-
-    /// Every screen's frame in AX coordinates (top left origin of the main display).
-    private static var axScreenFrames: [CGRect] {
-        guard let primary = NSScreen.screens.first else { return [] }
-        return NSScreen.screens.map { CGRect(x: $0.frame.minX, y: primary.frame.maxY - $0.frame.maxY,
-                                             width: $0.frame.width, height: $0.frame.height) }
-    }
-
-    func sendTestNotification(groupID: UUID?) {
-        guard testGroupID == nil else { return }
-        testGroupID = .some(groupID)
-        testBannerWindow = nil
-        let groupLabel = groupID.map { "group \($0.uuidString.prefix(8))" } ?? "default"
-        logger.log("Test notification sent — \(groupLabel), observing=\(isObserving)", tag: "Test")
-        pendingTestTitle = TestNotification.send()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-            self?.testGroupID = nil
-            self?.testBannerWindow = nil
-            self?.pendingTestTitle = nil
-        }
-    }
-
-    package func sendBurstTest(count: Int) {
-        logger.log("Burst test — sending \(count) back-to-back notifications", tag: "Debug")
-        TestNotification.sendBurst(count: count)
-    }
-
-    package func sendEdgeCase(_ scenario: TestNotification.Scenario) {
-        logger.log("Edge case — \(scenario.label)", tag: "Debug")
-        TestNotification.sendCustom(title: scenario.title, body: scenario.body)
-    }
-
-    package func dumpBannerDiagnostics() {
-        logger.log("════ AX dump start ════", tag: "Debug")
-        guard let ncApp else {
-            logger.log("No NC handle — not observing (grant Accessibility?)", level: .warn, tag: "Debug")
-            return
-        }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else {
-            logger.log("Could not read NC windows", level: .warn, tag: "Debug")
-            return
-        }
-        logger.log("NC PID \(ncPid) — \(windows.count) window(s)", tag: "Debug")
-        for (i, w) in windows.enumerated() {
-            let banner = findBannerElement(in: w) != nil
-            logger.log("── window[\(i)]\(banner ? " (has banner)" : "") ──", tag: "Debug")
-            dumpAXElement(w, depth: 0)
-        }
-        logger.log("════ AX dump end ════", tag: "Debug")
-    }
-
-    private func dumpAXElement(_ el: AXUIElement, depth: Int) {
-        guard depth < 8 else { return }
-        let indent = String(repeating: "· ", count: depth)
-        var parts = [indent + (el.stringAttribute(kAXRoleAttribute as String) ?? "?")]
-        if let sub = el.stringAttribute(kAXSubroleAttribute as String) { parts.append("[\(sub)]") }
-        if let desc = el.stringAttribute("AXAttributedDescription"), !desc.isEmpty {
-            parts.append("desc=\(LogPrivacy.describe(desc))")
-        }
-        if let v = el.stringAttribute(kAXValueAttribute as String), !v.isEmpty {
-            parts.append("value=\(LogPrivacy.describe(v))")
-        }
-        if let p = el.point(), let s = el.size() {
-            parts.append("@(\(Int(p.x)),\(Int(p.y)) \(Int(s.width))×\(Int(s.height)))")
-        }
-        logger.log(parts.joined(separator: " "), tag: "Debug")
-        for child in el.children() { dumpAXElement(child, depth: depth + 1) }
-    }
-
-    private struct RepositionTarget {
-        let windowOrigin: CGPoint
-        let windowSize: CGSize
-        let placement: ScreenPlacement
-        let screen: NSScreen
-        let bannerOffsetInWindow: CGPoint
-        let bannerSize: CGSize
-    }
-
-    /// Screen priority: group override, followed active screen, global override, then fallback.
-    private func bannerScreen(forced: NSScreen?, settings: any NotificationSettingsProviding,
-                              fallback: @autoclosure () -> NSScreen?) -> NSScreen? {
-        if let forced { return forced }
-        if settings.followActiveScreen, let active = Self.activeScreen() { return active }
-        return settings.resolvedTargetScreen() ?? fallback()
-    }
-
-    private func targetOrigin(for window: AXUIElement, stackIndex: Int = 0) -> RepositionTarget? {
-        guard let settings, settings.isActive else {
-            log.debug("targetOrigin: skipped — disabled or snoozed")
-            return nil
-        }
-        guard !dismissedKeys.contains(CFHash(window)) else {
-            log.debug("targetOrigin: skipped — window was auto-dismissed")
-            return nil
-        }
-        // Parked behind the custom Notification Center; placing it would bring the real panel back.
-        guard !panelTakeover.owns(window) else { return nil }
-        let testGroupID = effectiveTestGroup(for: window)
-        if isPausedByEnvironment() {
-            log.debug("targetOrigin: skipped — Focus/DND or screen sharing active")
-            return nil
-        }
-
-        let size   = window.size() ?? .zero
-        let oldPos = window.point() ?? .zero
-
-        log.debug("targetOrigin: window size=\(size.width, format: .fixed(precision: 0))×\(size.height, format: .fixed(precision: 0)) pos=(\(oldPos.x, format: .fixed(precision: 0)),\(oldPos.y, format: .fixed(precision: 0)))")
-
-        let appNameStr: String?
-        if testGroupID == nil {
-            appNameStr = appName(for: window)
-            if let appNameStr { settings.recordAppName(appNameStr) }
-        } else {
-            appNameStr = nil
-        }
-
-        let groupScreen = testGroupID != nil
-            ? settings.resolvedTargetScreen(forGroupID: testGroupID!)
-            : settings.resolvedTargetScreen(for: appNameStr)
-
-        guard let screen = bannerScreen(forced: groupScreen, settings: settings,
-                                        fallback: screenContainingAxPoint(oldPos) ?? NSScreen.main) else { return nil }
-
-        let placement: ScreenPlacement
-        if let testGroup = testGroupID {
-            placement = settings.placement(forGroupID: testGroup, screen: screen)
-        } else {
-            placement = settings.placement(for: appNameStr, screen: screen)
-        }
-
-        let isOverlay = size.width > 700 || size.height > 400
-        let bannerOffset: CGPoint
-        let bannerSz: CGSize
-        var stackHeight: CGFloat = 0
-
-        if isOverlay {
-            guard let bannerEl = findBannerElement(in: window) else {
-                log.info("targetOrigin: skipped — large window, no banner child (NC panel/widget)")
-                logSkippedOnce(window, reason: "Large NC window with no recognised banner child",
-                              tag: "Banner", size: size, pos: oldPos)
-                return nil
-            }
-            // Lazily, and at most once: it is a call into Notification Center.
-            var panelAnswer: Bool?
-            func isPanel() -> Bool {
-                if let panelAnswer { return panelAnswer }
-                let answer = isNCPanelOpen(window)
-                panelAnswer = answer
-                return answer
-            }
-            // Do not position a panel as a banner; both share the same host.
-            if isPanel() {
-                placePanel(window, size: size, from: oldPos, bannerScreen: screen)
-                return nil
-            }
-            var bSz = bannerEl.size() ?? Self.bannerSize
-            if bSz.width > Self.maxBannerWidth { bSz.width = Self.bannerSize.width }
-            if bSz.height > Self.maxBannerHeight { bSz.height = Self.bannerSize.height }
-            let offsetX = size.width - bSz.width - Self.bannerInsetFromTopRight.x
-            var offsetY = Self.bannerInsetFromTopRight.y
-            // The pile's top, which is not always its first banner; see pileTop.
-            let pileTopY = isPanel() ? bannerEl.point()?.y : Self.pileTop(above: bannerEl)
-            if let pileTopY {
-                offsetY = pileTopY - oldPos.y
-            }
-            bannerOffset = CGPoint(x: offsetX, y: offsetY)
-            bannerSz = bSz
-
-            // Place the whole pile so lower banners stay within the screen.
-            // Panel history uses the same subroles but must not count toward the pile.
-            stackHeight = bSz.height
-            if !isPanel(), let top = pileTopY {
-                let banners = banners(in: window)
-                let lowestBottom = banners.compactMap { ref -> CGFloat? in
-                    guard let p = ref.element.point(), let s = ref.element.size(),
-                          s.height <= Self.maxBannerHeight else { return nil }
-                    return p.y + s.height
-                }.max() ?? top + bSz.height
-                stackHeight = max(bSz.height, lowestBottom - top)
-                if banners.count != lastLoggedHostBannerCount {
-                    lastLoggedHostBannerCount = banners.count
-                    if banners.count > 1 {
-                        logger.log("\(banners.count) banners up together, \(Int(stackHeight))pt tall — placing them as one pile", tag: "Banner")
-                    }
-                }
-            }
-        } else {
-            if settings.protectDesktopWidgets, findBannerElement(in: window) == nil {
-                log.info("targetOrigin: skipped — small window, no banner subrole (desktop widget)")
-                logSkippedOnce(window, reason: "Protected desktop widget, left in place",
-                              tag: "Widget", size: size, pos: oldPos)
-                return nil
-            }
-            bannerOffset = .zero; bannerSz = size
-            stackHeight = size.height
-        }
-
-        let stackDirection: CGFloat = placement.position.stacksUpward ? -1 : 1
-        let stackYOffset = stackDirection * CGFloat(stackIndex) * (bannerSz.height + Self.stackGap)
-        let bannerTarget = placement.position.axStackOrigin(
-            stackSize: CGSize(width: bannerSz.width, height: stackHeight), screen: screen,
-            xOffset: CGFloat(placement.xOffset), yOffset: CGFloat(placement.yOffset) + stackYOffset)
-        let origin = CGPoint(x: bannerTarget.x - bannerOffset.x, y: bannerTarget.y - bannerOffset.y)
-
-        log.debug("targetOrigin: → (\(origin.x, format: .fixed(precision: 0)),\(origin.y, format: .fixed(precision: 0))) \(placement.position.rawValue, privacy: .public) screen=\(screen.displayID, privacy: .public)")
-        return RepositionTarget(windowOrigin: origin, windowSize: size, placement: placement, screen: screen,
-                                bannerOffsetInWindow: bannerOffset, bannerSize: bannerSz)
-    }
-
-    private func snapWindow(_ window: AXUIElement, stackIndex: Int = 0,
-                            precomputed: RepositionTarget? = nil) {
-        let started = DispatchTime.now().uptimeNanoseconds
-        defer {
-            let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
-            nnTiming("snap", ms)
-        }
-        log.debug("snapWindow: called stackIndex=\(stackIndex)")
-        guard let t = precomputed ?? targetOrigin(for: window, stackIndex: stackIndex) else {
-            log.debug("snapWindow: no target origin, bailing")
-            return
-        }
-        let testGroupID = effectiveTestGroup(for: window)
-        if testGroupID != nil { testBannerWindow = window }
-
-        let shouldKeepCustom: Bool
-        if let testGroup = testGroupID {
-            shouldKeepCustom = settings?.shouldUseCustomBanner(forGroupID: testGroup) ?? false
-        } else {
-            shouldKeepCustom = settings?.shouldUseCustomBanner(for: appName(for: window)) ?? false
-        }
-        let scale: Double
-        if let testGroup = testGroupID {
-            scale = settings?.effectiveBannerScale(forGroupID: testGroup) ?? 1.0
-        } else {
-            scale = settings?.effectiveBannerScale(for: appName(for: window)) ?? 1.0
-        }
-
-        // Use one overlay per identified banner; legacy banners fall back to a window keyed
-        // overlay.
-        if hasIdentifiedBanners(window) {
-            if shouldKeepCustom, !isNCPanelOpen(window) {
-                nativePiles.removeValue(forKey: CFHash(window))
-                syncCustomPile(window, target: t)
-                return
-            }
-            dismissCustomPile(CFHash(window))
-        }
-
-        if customBannerManager.isActive(key: CFHash(window)) {
-            if !shouldKeepCustom {
-                customBannerManager.dismiss(key: CFHash(window))
-                overlayContent.removeValue(forKey: CFHash(window))
-            } else if testGroupID == nil, overlayContentChanged(for: window) {
-                customBannerManager.dismiss(key: CFHash(window))
-                overlayContent.removeValue(forKey: CFHash(window))
-                repositionWindow(window)
-                return
-            } else {
-                hideOffscreen(window, atX: t.windowOrigin.x)
-                let bannerAXOrigin = CGPoint(
-                    x: t.windowOrigin.x + t.bannerOffsetInWindow.x,
-                    y: t.windowOrigin.y + t.bannerOffsetInWindow.y
-                )
-                let scaledWidth = t.bannerSize.width * scale
-                let widthDelta = scaledWidth - t.bannerSize.width
-                let anchoredX: CGFloat
-                switch t.placement.position {
-                case .topRight, .middleRight, .bottomRight:    anchoredX = bannerAXOrigin.x - widthDelta
-                case .topCenter, .middleCenter, .bottomCenter: anchoredX = bannerAXOrigin.x - widthDelta / 2
-                default:                                        anchoredX = bannerAXOrigin.x
-                }
-                customBannerManager.move(key: CFHash(window),
-                                         axTopLeft: CGPoint(x: anchoredX, y: bannerAXOrigin.y),
-                                         width: scaledWidth,
-                                         height: t.bannerSize.height * scale,
-                                         scale: CGFloat(scale))
-                return
-            }
-        }
-
-        log.debug("snapWindow: placing at (\(t.windowOrigin.x, format: .fixed(precision: 1)), \(t.windowOrigin.y, format: .fixed(precision: 1)))")
-        placeNative(window, at: t)
-        armAutoDismiss(in: window)
-    }
-
-    private func startScaleHammer(bannerElement: AXUIElement, naturalSize: CGSize, scale: Double) {
-        stopScaleHammer()
-        guard abs(scale - 1.0) > 0.001 else { return }
-        let target = CGSize(width: naturalSize.width * scale, height: naturalSize.height * scale)
-        activeBannerElement = bannerElement
-        targetBannerSize = target
-        log.info("scaleHammer: starting — \(Int(target.width))×\(Int(target.height)) at \(String(format: "%.2f", scale))×")
-
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(16))
-        var writeCount = 0
-        timer.setEventHandler { [weak self] in
-            guard let self, let el = self.activeBannerElement else { return }
-            var sz = self.targetBannerSize
-            guard let v = AXValueCreate(.cgSize, &sz) else { return }
-            AXUIElementSetAttributeValue(el, kAXSizeAttribute as CFString, v)
-            writeCount += 1
-        }
-        timer.resume()
-        scaleTimer = timer
-    }
-
-    private func stopScaleHammer() {
-        if let t = scaleTimer { t.cancel(); scaleTimer = nil; log.info("scaleHammer: stopped") }
-        activeBannerElement = nil
-    }
-
-    private func isBannerReady(_ window: AXUIElement) -> Bool {
-        findBannerElement(in: window) != nil && appName(for: window) != nil
-    }
-
-    private func repositionWindow(_ window: AXUIElement, attempt: Int = 0) {
-        let gen = nextGeneration(for: CFHash(window))
-        let testGroupID = effectiveTestGroup(for: window)
-
-        if testGroupID == nil, attempt < 3, !isBannerReady(window) {
-            let delay: Double = [0.05, 0.15, 0.35][attempt]
-            logger.log("Banner not ready — retry \(attempt + 1)/3 in \(Int(delay * 1000))ms", level: .debug, tag: "Banner")
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.isCurrentGeneration(gen, for: CFHash(window)) else { return }
-                self.repositionWindow(window, attempt: attempt + 1)
-            }
-            return
-        }
-        if testGroupID == nil, attempt >= 3, !isBannerReady(window) {
-            let subrole = window.stringAttribute(kAXSubroleAttribute as String) ?? "none"
-            let context = recentDisplayEventDescription().map { ", \($0)" } ?? ""
-            logger.log("Readiness gate exhausted after 3 retries — proceeding as non-banner (window subrole: \(subrole)\(context))", tag: "Banner")
-        }
-
-        log.debug("repositionWindow: computing base target (stackIndex=0)")
-        guard let baseInfo = targetOrigin(for: window, stackIndex: 0), let settings else {
-            log.debug("repositionWindow: no base target or no settings — bailing")
-            return
-        }
-
-        if settings.holdWhileAsleep, isDisplaySleeping {
-            log.debug("repositionWindow: display sleeping — queuing window")
-            setWindowPosition(window, to: Self.parkPoint)
-            if !pendingWakeWindows.contains(where: { CFEqual($0, window) }) {
-                pendingWakeWindows.append(window)
-            }
-            return
-        }
-        let stackIndex = stackIndex(for: window, baseTarget: baseInfo)
-        log.debug("repositionWindow: resolved stackIndex=\(stackIndex)")
-        guard let info = targetOrigin(for: window, stackIndex: stackIndex) else {
-            log.debug("repositionWindow: no target for stackIndex=\(stackIndex) — bailing")
-            return
-        }
-
-        log.debug("repositionWindow: generation=\(gen) target=(\(info.windowOrigin.x, format: .fixed(precision: 1)),\(info.windowOrigin.y, format: .fixed(precision: 1))) bannerSize=\(info.bannerSize.width, format: .fixed(precision: 0))×\(info.bannerSize.height, format: .fixed(precision: 0))")
-
-        let scale: Double
-        var useCustomBanner: Bool
-        let animation: BannerAnimation
-        if let testGroup = testGroupID {
-            scale = settings.effectiveBannerScale(forGroupID: testGroup)
-            useCustomBanner = settings.shouldUseCustomBanner(forGroupID: testGroup)
-            animation = settings.effectiveBannerAnimation(forGroupID: testGroup)
-        } else {
-            let name = appName(for: window)
-            scale = settings.effectiveBannerScale(for: name)
-            useCustomBanner = settings.shouldUseCustomBanner(for: name)
-            animation = settings.effectiveBannerAnimation(for: name)
-        }
-        if isNCPanelOpen(window) {
-            useCustomBanner = false
-            logger.log("Notification Center panel — forcing native move (no custom overlay)", tag: "Banner")
-        }
-        let resolvedName: String
-        if testGroupID != nil { resolvedName = "Test" } else { resolvedName = appName(for: window) ?? "unknown" }
-        let modeLabel = useCustomBanner ? "custom" : "native"
-        let scaleLabel = scale != 1.0 ? " \(String(format: "%.0f%%", scale * 100))" : ""
-        logger.log("\(resolvedName) → \(info.placement.position.rawValue), \(modeLabel)\(scaleLabel), pos (\(Int(info.windowOrigin.x)), \(Int(info.windowOrigin.y)))", tag: "Banner")
-
-        let identified = hasIdentifiedBanners(window)
-        if useCustomBanner, identified {
-            nativePiles.removeValue(forKey: CFHash(window))
-            syncCustomPile(window, target: info)
-            scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
-            return
-        }
-        if identified { dismissCustomPile(CFHash(window)) }
-
-        if useCustomBanner {
-            let key = CFHash(window)
-            let activeState = customBannerManager.isActive(key: key) ? "already active" : "new"
-            logger.log("Custom [\(resolvedName)] \(activeState), hasOtherActive=\(customBannerManager.hasActive), attempt=\(attempt)", tag: "Custom")
-
-            if testGroupID != nil && !customBannerManager.isActive(key: key) && customBannerManager.hasActive {
-                logger.log("Test mode: extra NC window parked off-screen", tag: "Custom")
-                hideOffscreen(window, atX: info.windowOrigin.x)
-                scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
-                return
-            }
-
-            if customBannerManager.isActive(key: key), !(testGroupID == nil && overlayContentChanged(for: window)) {
-                hideOffscreen(window, atX: info.windowOrigin.x)
-                let scaledWidth = info.bannerSize.width * scale
-                let widthDelta = scaledWidth - info.bannerSize.width
-                let bannerAXOrigin = CGPoint(x: info.windowOrigin.x + info.bannerOffsetInWindow.x,
-                                             y: info.windowOrigin.y + info.bannerOffsetInWindow.y)
-                let anchoredX: CGFloat
-                switch info.placement.position {
-                case .topRight, .middleRight, .bottomRight:    anchoredX = bannerAXOrigin.x - widthDelta
-                case .topCenter, .middleCenter, .bottomCenter: anchoredX = bannerAXOrigin.x - widthDelta / 2
-                default:                                        anchoredX = bannerAXOrigin.x
-                }
-                customBannerManager.move(key: key, axTopLeft: CGPoint(x: anchoredX, y: bannerAXOrigin.y),
-                                         width: scaledWidth, height: info.bannerSize.height * scale)
-                scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
-                return
-            }
-
-            let bannerEl = findBannerElement(in: window) ?? window
-            // Extract real test content first; fixed text is only a fallback.
-            var content = extractBannerContent(from: bannerEl, knownAppName: appName(for: window))
-            if testGroupID != nil {
-                // Use our icon for tests even when the osascript fallback attributes the native
-                // banner to Script Editor.
-                content = content.map {
-                    BannerContent(appName: $0.appName, title: $0.title, subtitle: $0.subtitle,
-                                  body: $0.body, appIcon: NSApp.applicationIconImage)
-                } ?? BannerContent(
-                    appName: "NotificationNanny",
-                    title: "Test Notification",
-                    body: "Thank you for using NotificationNanny!",
-                    appIcon: NSApp.applicationIconImage
-                )
-            }
-            if let content {
-                logger.log("Overlay: \(content.appName) — \(LogPrivacy.describe(content.title.isEmpty ? content.body : content.title))", tag: "Custom")
-                hideOffscreen(window, atX: info.windowOrigin.x)
-
-                let scaledWidth = info.bannerSize.width * scale
-                let widthDelta = scaledWidth - info.bannerSize.width
-
-                let bannerAXOrigin = CGPoint(
-                    x: info.windowOrigin.x + info.bannerOffsetInWindow.x,
-                    y: info.windowOrigin.y + info.bannerOffsetInWindow.y
-                )
-
-                let anchoredX: CGFloat
-                switch info.placement.position {
-                case .topRight, .middleRight, .bottomRight:
-                    anchoredX = bannerAXOrigin.x - widthDelta
-                case .topCenter, .middleCenter, .bottomCenter:
-                    anchoredX = bannerAXOrigin.x - widthDelta / 2
-                default:
-                    anchoredX = bannerAXOrigin.x
-                }
-                let finalAXOrigin = CGPoint(x: anchoredX, y: bannerAXOrigin.y)
-
-                let capturedEl = bannerEl
-                let capturedName = content.appName
-                let bannerBackground = testGroupID != nil
-                    ? settings.effectiveBannerColor(forGroupID: testGroupID!)
-                    : settings.effectiveBannerColor(for: appName(for: window))
-                if bannerBackground == .clear {
-                    logger.log("Custom overlay untinted — rendering with system appearance (scale=\(String(format: "%.2f", scale))×, animation=\(animation.rawValue))", tag: "Custom")
-                }
-                customBannerManager.showBanner(
-                    content: content,
-                    axTopLeft: finalAXOrigin,
-                    width: scaledWidth,
-                    height: info.bannerSize.height * scale,
-                    scale: scale,
-                    backgroundColor: bannerBackground,
-                    textColor: settings.effectiveBannerTextColor,
-                    redactContent: testGroupID.map { settings.effectiveBannerRedaction(forGroupID: $0) }
-                        ?? settings.effectiveBannerRedaction(for: appName(for: window)),
-                    autoDismissSeconds: settings.autoDismissSeconds,
-                    animation: animation,
-                    onOpen: { [weak self] in self?.handleBannerTap(appName: capturedName, bannerElement: capturedEl) },
-                    onUnderlyingDismiss: { [weak self] in self?.retireUnderlyingWindow(window) },
-                    key: key
-                )
-                if testGroupID == nil { overlayContent[key] = content }
-                scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
-                return
-            }
-            if attempt < 3 {
-                let delay: Double = [0.05, 0.15, 0.35][attempt]
-                logger.log("Content extraction retry \(attempt + 1)/3 in \(Int(delay * 1000))ms", tag: "Custom")
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                    guard let self, self.isCurrentGeneration(gen, for: CFHash(window)) else { return }
-                    self.repositionWindow(window, attempt: attempt + 1)
-                }
-                return
-            }
-            logger.log("Content extraction failed after 3 retries — falling back to native banner", level: .warn, tag: "Custom")
-        }
-
-        if customBannerManager.isActive(key: CFHash(window)) {
-            customBannerManager.dismiss(key: CFHash(window))
-            overlayContent.removeValue(forKey: CFHash(window))
-        }
-
-        if allExpired(window) {
-            hideOffscreen(window, atX: info.windowOrigin.x)
-            return
-        }
-        placeNative(window, at: info)
-
-        scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
-
-        if settings.autoDismissSeconds > 0, !armAutoDismiss(in: window) {
-            log.debug("repositionWindow: no banner identifiers — auto-dismissing the window after \(settings.autoDismissSeconds, format: .fixed(precision: 1))s")
-            scheduleAutoDismiss(window: window, info: info, generation: gen)
-        }
-    }
-
-    private func overlayContentChanged(for window: AXUIElement) -> Bool {
-        let key = CFHash(window)
-        guard let shown = overlayContent[key] else { return false }
-        guard let current = extractBannerContent(from: findBannerElement(in: window) ?? window,
-                                                 knownAppName: appName(for: window)) else { return false }
-        return current != shown
-    }
-
-    private func extractBannerContent(from element: AXUIElement, knownAppName: String?) -> BannerContent? {
-        var ref: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, "AXAttributedDescription" as CFString, &ref) == .success,
-              let val = ref, CFGetTypeID(val) == CFAttributedStringGetTypeID() else { return nil }
-
-        let rawStr = CFAttributedStringGetString((val as! CFAttributedString)) as String
-        let str = cleanAXString(rawStr)
-        guard !str.isEmpty else { return nil }
-
-        let parsedAppName: String
-        let textPart: String
-        if let commaRange = str.range(of: ", ") {
-            parsedAppName = String(str[str.startIndex..<commaRange.lowerBound])
-            textPart = String(str[commaRange.upperBound...])
-        } else {
-            parsedAppName = knownAppName ?? str
-            textPart = str
-        }
-        var appName = knownAppName ?? parsedAppName
-
-        // Prefer labelled lines for an exact subtitle boundary; older layouts use description
-        // heuristics.
-        let lines = element.identifiedTextValues()
-        var content: BannerContent
-        if let title = lines["title"] {
-            if knownAppName == nil {
-                appName = AppNameResolver.appName(fromDescription: str, title: title) ?? appName
-            }
-            content = BannerContent(appName: appName, title: title, subtitle: lines["subtitle"] ?? "",
-                                    body: lines["body"] ?? "", appIcon: lookupIcon(for: appName))
-        } else {
-            let (title, body) = splitTitleBody(content: textPart, element: element, appName: appName)
-            content = BannerContent(appName: appName, title: title, body: body, appIcon: lookupIcon(for: appName))
-        }
-        content.actions = NotificationActions.appActions(of: element)
-        if !content.actions.isEmpty {
-            // A held banner is expanded only to stop it expiring; see holdBanner.
-            content.expanded = NotificationActions.isExpanded(element)
-                && !heldBanners.contains(element.identifier ?? "")
-            if content.expanded, let layout = NotificationActions.expandedButtons(of: element, actions: content.actions) {
-                content.shownActions = layout.shown
-                content.moreActionsTitle = layout.more
-                content.dayView = CalendarDayView.read(NotificationActions.dayViewElements(of: element),
-                                                       bannerMinX: element.point()?.x ?? 0, firstButtonTop: layout.top)
-            }
-            if let field = NotificationActions.replyField(in: element) {
-                content.reply = field.stringAttribute(kAXValueAttribute as String) ?? ""
-                content.replyPlaceholder = field.stringAttribute(kAXPlaceholderValueAttribute as String) ?? ""
-            }
-        }
-        return content
-    }
-
-    private func splitTitleBody(content: String, element: AXUIElement, appName: String) -> (String, String) {
-        for text in element.staticTextValues()
-        where !text.isEmpty && text.caseInsensitiveCompare(appName) != .orderedSame && content.hasPrefix(text) {
-            var body = String(content.dropFirst(text.count))
-            if body.hasPrefix(", ") { body.removeFirst(2) }
-            body = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            return (text, body)
-        }
-        return Self.heuristicSplit(content)
-    }
-
-    private static func heuristicSplit(_ content: String) -> (String, String) {
-        let lines = content.components(separatedBy: "\n").filter { !$0.isEmpty }
-        if lines.count > 1 {
-            return (lines.first ?? content, lines.dropFirst().joined(separator: "\n"))
-        }
-        let singleLine = lines.first ?? content
-        if let lastComma = singleLine.range(of: ", ", options: .backwards) {
-            return (String(singleLine[singleLine.startIndex..<lastComma.lowerBound]),
-                    String(singleLine[lastComma.upperBound...]))
-        }
-        return (singleLine, "")
-    }
-
-    private let iconCache = AppIconCache.shared
-
-    private func lookupIcon(for appName: String) -> NSImage? {
-        iconCache.icon(for: appName)
-    }
-
-    private func handleBannerTap(appName: String, bannerElement: AXUIElement) {
-        if let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == appName }) {
-            app.activate()
-        }
-        AXUIElementPerformAction(bannerElement, kAXPressAction as CFString)
-    }
-
-    private func scheduleHolds(window: AXUIElement, stackIndex: Int, generation gen: Int) {
-        for delay in [0.1, 0.5, 1.0, 2.0] as [Double] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.isCurrentGeneration(gen, for: CFHash(window)) else { return }
-                self.snapWindow(window, stackIndex: stackIndex)
-            }
-        }
-    }
-
-    /// Arms dismissal by banner ID; returns false for legacy banners that require a timer per
-    /// window.
-    @discardableResult
-    private func armAutoDismiss(in window: AXUIElement) -> Bool {
-        guard let delay = settings?.autoDismissSeconds, delay > 0 else { return true }
-        let ids = banners(in: window).compactMap(\.id)
-        guard !ids.isEmpty else { return false }
-        dismissTimers.arm(ids, delay: delay) { [weak self] id in
-            self?.expireBanner(id: id)
-        }
-        return true
-    }
-
-    /// Hide an expired banner without removing its notification from Notification Center.
-    private func expireBanner(id: String) {
-        guard !expiredBannerIDs.contains(id) else { return }
-        expiredBannerIDs.insert(id)
-        logger.log("Auto-dismiss: banner off screen, kept in Notification Center", tag: "Banner")
-        repositionVisibleWindows()
-    }
-
-    /// Only park the shared host once all its banners have expired.
-    private func allExpired(_ window: AXUIElement) -> Bool {
-        let ids = banners(in: window).compactMap(\.id)
-        return !ids.isEmpty && ids.allSatisfy { expiredBannerIDs.contains($0) || closedBannerIDs.contains($0) }
-    }
-
-    /// Close a banner or clear its collapsed stack without moving the shared host.
-    /// Returns false only if a live banner offers no close action; an absent banner counts as
-    /// closed.
-    @discardableResult
-    private func closeBanner(id: String, reason: String) -> Bool {
-        guard let ncApp else { return false }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return false }
-        for window in windows {
-            for banner in resolver.findBannerElements(in: window) where banner.identifier == id {
-                // Collapsed stacks offer Clear All instead of Close; accept every system
-                // translation.
-                let closed = banner.performCustomAction(namedAnyOf: NCActionNames.close)
-                    || banner.performCustomAction(namedAnyOf: NCActionNames.clearAll)
-                if closed { closedBannerIDs.insert(id) }
-                logger.log("\(reason) — \(closed ? "closed the banner" : "banner has no Close action")",
-                           level: closed ? .info : .warn, tag: "Banner")
-                return closed
-            }
-        }
-        return true
-    }
-
-    // MARK: Custom pile
-
-    /// Gap between overlays in a custom pile, before scale.
-    private static let pileGap: CGFloat = 8
-
-    /// Move new windows and settings edits immediately; followPile handles vertical motion of
-    /// existing piles.
-    private func placeNative(_ window: AXUIElement, at t: RepositionTarget) {
-        if !placingFromSettings, nativePiles[CFHash(window)] != nil,
-           let current = window.point(), abs(current.x - t.windowOrigin.x) < 1,
-           abs(current.y - t.windowOrigin.y) > Self.maxFollowStep {
-            rememberNativePile(window, target: t)
-            followPiles(for: 0.4)
-            return
-        }
-        setWindowPosition(window, to: t.windowOrigin)
-        rememberNativePile(window, target: t)
-    }
-
-    /// Remember shared hosts only; preserve the lowest banner and active glide across sweeps.
-    private func rememberNativePile(_ window: AXUIElement, target t: RepositionTarget) {
-        let key = CFHash(window)
-        guard t.windowSize.width > 700 || t.windowSize.height > 400, !isNCPanelOpen(window) else {
-            nativePiles.removeValue(forKey: key)
-            return
-        }
-        var pile = NativePile(window: window, placement: t.placement, screen: t.screen,
-                              banners: banners(in: window).map(\.element))
-        pile.lowest = nativePiles[key]?.lowest
-        pile.gliding = nativePiles[key]?.gliding ?? false
-        nativePiles[key] = pile
-    }
-
-    private func hasIdentifiedBanners(_ window: AXUIElement) -> Bool {
-        let banners = banners(in: window)
-        return !banners.isEmpty && banners.allSatisfy { $0.id != nil }
-    }
-
-    private func overlayKey(_ bannerID: String) -> CFHashCode {
-        CFHashCode(truncatingIfNeeded: bannerID.hashValue)
-    }
-
-    private func dismissCustomPile(_ windowKey: CFHashCode) {
-        for slot in customPiles.removeValue(forKey: windowKey) ?? [] {
-            customBannerManager.dismiss(key: overlayKey(slot.id))
-        }
-    }
+    var lastLoggedHostBannerCount = 1
+    var testGroupID: UUID?? = nil
+    var testBannerWindow: AXUIElement? = nil
+    var pendingTestTitle: String? = nil
+    var testExpiry: DispatchWorkItem?
+    /// The self check in progress; see NotificationRepositioner+SelfCheck.
+    var selfCheckRun: SelfCheckRun?
+    package private(set) lazy var selfCheck: SelfCheckController = makeSelfCheckController()
+
+    let customBannerManager = CustomBannerManager()
+
+    var ncHealth = NCAccessibilityHealth()
+    /// Notification Center's banner window found by hit testing while AXWindows omits it.
+    var fallbackHost: AXUIElement?
+    var fakeStaleAccessibility: StaleAccessibilityFake?
+
+    var isDisplaySleeping = false
+    var pendingWakeWindows: [AXUIElement] = []
+    var lastWakeAt: Date?
+    var lastScreenChangeAt: Date?
+
+    let screenParamsDebouncer = Debouncer()
+
+    var wakeRestartItem: DispatchWorkItem?
+    var axEventsSinceWake = 0
+
+    var scaleTimer: DispatchSourceTimer?
+    var activeBannerElement: AXUIElement? = nil
+    var targetBannerSize: CGSize = .zero
+
+    let iconCache = AppIconCache.shared
 
     /// Use the last settled native width; entrance and exit animations report transient widths.
-    private var settledBannerWidth = NotificationRepositioner.bannerSize.width
+    var settledBannerWidth = NotificationRepositioner.bannerSize.width
     /// The height each banner's overlay content needs, for the content and width it was measured at.
-    private var bannerContentHeights: [String: (content: BannerContent, width: CGFloat, height: CGFloat)] = [:]
+    var bannerContentHeights: [String: (content: BannerContent, width: CGFloat, height: CGFloat)] = [:]
     /// Read each banner width once after settling and before it can leave.
-    private var bannerWidthsRead: Set<String> = []
-    private static let bannerSettleTime: Double = 0.5
-
-    private func overlayWidth(for id: String, reading: CGFloat, now: Double) -> CGFloat {
-        if !bannerWidthsRead.contains(id), let seen = bannerFirstSeen[id], now - seen >= Self.bannerSettleTime,
-           reading > 0, reading <= Self.maxBannerWidth {
-            bannerWidthsRead.insert(id)
-            if abs(reading - settledBannerWidth) >= 1 {
-                logger.log("Banner width \(Int(settledBannerWidth)) → \(Int(reading))", tag: "Custom")
-                settledBannerWidth = reading
-            }
-        }
-        return settledBannerWidth
-    }
-
-    /// How far the native banner may exceed the overlay's content: native and SwiftUI text metrics
-    /// differ by a few points.
-    static let overlayHeightSlack: CGFloat = 24
-
-    /// Follow the native banner's height unless it is taller than anything the overlay can draw.
-    /// Edge banners can report AX heights several times their content, up to the full screen, which
-    /// would render as mostly empty tint.
-    static func overlayHeight(reading: CGFloat, contentHeight: CGFloat?) -> CGFloat {
-        guard let contentHeight, contentHeight > 0 else {
-            return reading > 0 && reading <= maxBannerHeight ? reading : bannerSize.height
-        }
-        return reading > 0 && reading <= contentHeight + overlayHeightSlack ? reading : contentHeight
-    }
-
-    private func overlayContentHeight(for id: String, content: BannerContent, width: CGFloat) -> CGFloat {
-        if let known = bannerContentHeights[id], known.content == content, known.width == width { return known.height }
-        let height = BannerCard.fittingHeight(of: content, width: width)
-        bannerContentHeights[id] = (content, width, height)
-        return height
-    }
+    var bannerWidthsRead: Set<String> = []
 
     /// Cache app names by banner after reading its labelled title to avoid repeated AX traversals.
-    private var bannerAppNames: [String: String] = [:]
+    var bannerAppNames: [String: String] = [:]
+    /// Banner text for keyword groups, read once per banner; see notificationText(of:id:appName:).
+    var bannerTexts: [String: NotificationText] = [:]
+    /// Banners a hiding group keeps off screen, logged once each.
+    var hiddenBannerIDs: Set<String> = []
 
-    private func appName(ofBanner id: String, _ el: AXUIElement) -> String? {
-        if let known = bannerAppNames[id] { return known }
-        guard let description = el.stringAttribute("AXAttributedDescription") else { return nil }
-        let title = el.identifiedTextValues()["title"]
-        let name = AppNameResolver.appName(fromDescription: description, title: title)
-        // Kept only once the title could be read; without it a Persistent
-        // banner's name still has its title on the end.
-        if let name, title != nil { bannerAppNames[id] = name }
-        return name
-    }
-
-    /// AX exposes only the top card of a collapsed Persistent stack.
-    private static let collapsedStackSubrole = "AXNotificationCenterAlertStack"
     /// Times each collapsed stack was pressed, by its identifier.
-    private var stackPresses: [String: Int] = [:]
+    var stackPresses: [String: Int] = [:]
 
-    /// Expand hidden native stacks and defer synchronization while their cards separate.
-    /// Return true if pressed; leave stacks collapsed after two failed attempts.
-    private func openCollapsedStacks(in window: AXUIElement) -> Bool {
-        var pressed = false
-        for ref in banners(in: window) where ref.isCollapsedStack {
-            guard let id = ref.id, stackPresses[id, default: 0] < 2 else { continue }
-            stackPresses[id, default: 0] += 1
-            if AXUIElementPerformAction(ref.element, kAXPressAction as CFString) == .success {
-                logger.log("Opened a collapsed stack", tag: "Custom")
-                pressed = true
-            }
-        }
-        if pressed {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.repositionVisibleWindows() }
-        }
-        return pressed
-    }
-
-    /// Render one overlay per banner while parking the shared host.
-    /// Use each app's placement when all banners are custom; mixed piles share the newest banner's
-    /// placement.
-    private func syncCustomPile(_ window: AXUIElement, target t: RepositionTarget) {
-        guard let settings else { return }
-        let windowKey = CFHash(window)
-        hideOffscreen(window, atX: t.windowOrigin.x)
-        if openCollapsedStacks(in: window) { return }
-
-        struct Item {
-            let id: String
-            let element: AXUIElement
-            let name: String?
-            let testGroup: UUID??
-            let size: CGSize
-            /// Read for arrivals and banners in use; others keep what their overlay shows.
-            let content: BannerContent?
-        }
-        let now = ProcessInfo.processInfo.systemUptime
-        let items: [Item] = banners(in: window).compactMap { ref in
-            guard let id = ref.id, !closedBannerIDs.contains(id), !expiredBannerIDs.contains(id) else { return nil }
-            let el = ref.element
-            let description = el.stringAttribute("AXAttributedDescription") ?? ""
-            let isTest = testGroupID != nil && pendingTestTitle.map { description.contains($0) } == true
-            let name = appName(ofBanner: id, el)
-            let shown = customBannerManager.content(key: overlayKey(id))
-            let content = shown == nil || interactingBanners.contains(id)
-                ? extractBannerContent(from: el, knownAppName: name) : nil
-            var size = el.size() ?? Self.bannerSize
-            size.width = overlayWidth(for: id, reading: size.width, now: now)
-            let measured = (content ?? shown).map { overlayContentHeight(for: id, content: $0, width: size.width) }
-            size.height = Self.overlayHeight(reading: size.height, contentHeight: measured)
-            return Item(id: id, element: el, name: name,
-                        testGroup: isTest ? testGroupID : nil, size: size, content: content)
-        }
-        func scale(_ item: Item) -> CGFloat {
-            CGFloat(item.testGroup.map { settings.effectiveBannerScale(forGroupID: $0) }
-                    ?? settings.effectiveBannerScale(for: item.name))
-        }
-
-        func exit(_ item: Item) -> Double {
-            let animation = item.testGroup.map { settings.effectiveBannerAnimation(forGroupID: $0) }
-                ?? settings.effectiveBannerAnimation(for: item.name)
-            return animation.spec.outroDuration + Self.overlayFadeOut
-        }
-
-        // Keep leaving overlays' slots until their exit animation ends; see PileOrder.
-        let previous = customPiles[windowKey] ?? []
-        let liveIDs = Set(items.map(\.id))
-        var slots = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        for var slot in previous where !liveIDs.contains(slot.id) && slot.leavingUntil == nil {
-            customBannerManager.dismiss(key: overlayKey(slot.id))
-            slot.leavingUntil = now + slot.exit
-            slots[slot.id] = slot
-            DispatchQueue.main.asyncAfter(deadline: .now() + slot.exit + 0.02) { [weak self] in
-                self?.repositionVisibleWindows()
-            }
-        }
-        // A simultaneous arrival replaces the leaving banner, so release that slot immediately.
-        let arriving = items.contains { !customBannerManager.isActive(key: overlayKey($0.id)) }
-        let leaving = arriving ? [] : Set(slots.values.filter { ($0.leavingUntil ?? 0) > now }.map(\.id))
-        for item in items where bannerFirstSeen[item.id] == nil { bannerFirstSeen[item.id] = now }
-        let arranged = PileOrder.arrange(items.map(\.id), firstSeen: bannerFirstSeen,
-                                         newestAtBottom: settings.newestBannerAtBottom)
-
-        // Separate app placements only when all banners are custom; native banners cannot leave the
-        // shared host.
-        let shared = PileAnchor(screen: t.screen, placement: t.placement)
-        let allCustom = items.allSatisfy { item in
-            item.testGroup.map { settings.shouldUseCustomBanner(forGroupID: $0) }
-                ?? settings.shouldUseCustomBanner(for: item.name)
-        }
-        func ownAnchor(_ item: Item) -> PileAnchor {
-            let forced = item.testGroup.map { settings.resolvedTargetScreen(forGroupID: $0) }
-                ?? settings.resolvedTargetScreen(for: item.name)
-            let screen = bannerScreen(forced: forced, settings: settings, fallback: t.screen) ?? t.screen
-            let placement = item.testGroup.map { settings.placement(forGroupID: $0, screen: screen) }
-                ?? settings.placement(for: item.name, screen: screen)
-            return PileAnchor(screen: screen, placement: placement)
-        }
-        let anchors = Dictionary(items.map { ($0.id, allCustom ? ownAnchor($0) : shared) },
-                                 uniquingKeysWith: { a, _ in a })
-        let piles = PileOrder.split(current: arranged, previous: previous.map(\.id), leaving: leaving) {
-            anchors[$0] ?? slots[$0]?.anchor ?? shared
-        }
-
-        let live = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        interactingBanners = interactingBanners.filter { id in
-            guard live[id] != nil else { bannerActions.forget(id); return false }
-            return true
-        }
-        func size(of id: String) -> CGSize {
-            if let item = live[id] { return CGSize(width: item.size.width * scale(item), height: item.size.height * scale(item)) }
-            return slots[id]?.size ?? .zero
-        }
-        let gap = Self.pileGap
-        // Save positions for arrival collision checks before moving overlays.
-        let framesBefore = Dictionary(items.compactMap { item in
-            customBannerManager.frame(key: overlayKey(item.id)).map { (item.id, $0) }
-        }, uniquingKeysWith: { a, _ in a })
-        var next: [PileSlot] = []
-        var arrivals: [(id: String, item: Item, topLeft: CGPoint, size: CGSize)] = []
-        for (anchor, order) in piles {
-            let sizes = order.map(size(of:))
-            let pile = CGSize(width: sizes.map(\.width).max() ?? 0,
-                              height: sizes.map(\.height).reduce(0, +) + gap * CGFloat(max(0, sizes.count - 1)))
-            let placement = anchor.placement
-            let origin = placement.position.axStackOrigin(
-                stackSize: pile, screen: anchor.screen,
-                xOffset: CGFloat(placement.xOffset), yOffset: CGFloat(placement.yOffset))
-
-            var y = origin.y
-            for (id, size) in zip(order, sizes) {
-                let x: CGFloat
-                switch placement.position {
-                case .topRight, .middleRight, .bottomRight:    x = origin.x + pile.width - size.width
-                case .topCenter, .middleCenter, .bottomCenter: x = origin.x + (pile.width - size.width) / 2
-                default:                                        x = origin.x
-                }
-                let topLeft = CGPoint(x: x, y: y)
-                y += size.height + gap
-
-                guard let item = live[id] else {
-                    if let slot = slots[id] { next.append(slot) }   // leaving: holds its place
-                    continue
-                }
-                let key = overlayKey(id)
-                if customBannerManager.isActive(key: key) {
-                    customBannerManager.move(key: key, axTopLeft: topLeft,
-                                             width: size.width, height: size.height, scale: scale(item),
-                                             glide: !placingFromSettings)
-                    if interactingBanners.contains(id), let content = item.content {
-                        customBannerManager.update(key: key, content: content)
-                    }
-                } else {
-                    arrivals.append((id, item, topLeft, size))
-                }
-                next.append(PileSlot(id: id, size: size, exit: exit(item), leavingUntil: nil, anchor: anchor))
-            }
-        }
-        customPiles[windowKey] = next
-
-        // Delay only arrivals whose slots are still occupied by gliding overlays.
-        var waitUntil: Double = 0
-        let ready = arrivals.filter { arrival in
-            let lands = CustomBannerManager.panelFrame(axOrigin: arrival.topLeft, size: arrival.size,
-                                                       scale: scale(arrival.item)).insetBy(dx: 1, dy: 1)
-            let clearsAt = framesBefore.filter { $0.value.intersects(lands) }
-                .map { customBannerManager.glideEnd(key: overlayKey($0.key)) }.max() ?? 0
-            guard clearsAt > now else { return true }
-            waitUntil = max(waitUntil, clearsAt)
-            return false
-        }
-        if waitUntil > now {
-            DispatchQueue.main.asyncAfter(deadline: .now() + (waitUntil - now) + 0.02) { [weak self] in
-                self?.repositionVisibleWindows()
-            }
-        }
-        for arrival in ready {
-            showPileOverlay(arrival.id, element: arrival.item.element, content: arrival.item.content,
-                            appName: arrival.item.name,
-                            testGroup: arrival.item.testGroup, at: arrival.topLeft, size: arrival.size,
-                            scale: scale(arrival.item), settings: settings)
-        }
-    }
-
-    /// CustomBannerManager fades a panel out over 0.2 s after its outro.
-    private static let overlayFadeOut: Double = 0.2
-
-    private func showPileOverlay(_ id: String, element: AXUIElement, content read: BannerContent?,
-                                 appName: String?, testGroup: UUID??,
-                                 at topLeft: CGPoint, size: CGSize, scale: CGFloat,
-                                 settings: any NotificationSettingsProviding) {
-        var content = read
-        if content == nil {
-            // Retry unreadable content before falling back to a partial overlay.
-            let tries = (unreadableBannerSweeps[id] ?? 0) + 1
-            unreadableBannerSweeps[id] = tries
-            guard tries > 3 else { return }
-            let name = appName ?? "Notification"
-            content = BannerContent(appName: name, title: name, body: "", appIcon: lookupIcon(for: name))
-            logger.log("Content unreadable after \(tries) sweeps — plain overlay", level: .warn, tag: "Custom")
-        }
-        guard var content else { return }
-        unreadableBannerSweeps.removeValue(forKey: id)
-        if testGroup != nil {
-            // A test is NotificationNanny's own notification; see repositionWindow.
-            content = BannerContent(appName: content.appName, title: content.title, subtitle: content.subtitle,
-                                    body: content.body, appIcon: NSApp.applicationIconImage)
-        }
-        let color = testGroup.map { settings.effectiveBannerColor(forGroupID: $0) }
-            ?? settings.effectiveBannerColor(for: appName)
-        let animation = testGroup.map { settings.effectiveBannerAnimation(forGroupID: $0) }
-            ?? settings.effectiveBannerAnimation(for: appName)
-        logger.log("Overlay: \(content.appName) — \(LogPrivacy.describe(content.title.isEmpty ? content.body : content.title))", tag: "Custom")
-        let tapName = content.appName
-        customBannerManager.showBanner(
-            content: content,
-            axTopLeft: topLeft,
-            width: size.width,
-            height: size.height,
-            scale: Double(scale),
-            backgroundColor: color,
-            textColor: settings.effectiveBannerTextColor,
-            redactContent: testGroup.map { settings.effectiveBannerRedaction(forGroupID: $0) }
-                ?? settings.effectiveBannerRedaction(for: appName),
-            autoDismissSeconds: settings.autoDismissSeconds,
-            animation: animation,
-            onOpen: { [weak self] in self?.handleBannerTap(appName: tapName, bannerElement: element) },
-            onUnderlyingDismiss: { [weak self] in self?.closeBanner(id: id, reason: "Custom banner dismissed") },
-            onExpire: { [weak self] in self?.expireBanner(id: id) },
-            onAction: { [weak self] name in self?.performBannerAction(name, id: id) },
-            onDetails: { [weak self] in self?.toggleBannerDetails(id: id) },
-            menuSource: bannerMenu(id: id),
-            onHover: { [weak self] hovering in self?.holdBanner(id: id, hovering) },
-            key: overlayKey(id)
-        )
-    }
-
-    /// Mirrors the native banner menu through NCMenus and keeps the banner visible while in use.
-    private func bannerMenu(id: String) -> BannerMenuSource {
-        BannerMenuSource(
-            items: { [weak self] withAppActions, done in
-                guard let self, let el = self.bannerElement(id: id), let window = Self.window(of: el) else { return }
-                self.interactingBanners.insert(id)
-                self.customBannerManager.holdOpen(key: self.overlayKey(id))
-                let appActions = NotificationActions.appActions(of: el)
-                NCMenus.read(of: NCMenus.target(of: el), in: window, logger: self.logger) { items in
-                    guard var items else { return }
-                    if !withAppActions {
-                        while let first = items.first, first.kind == .action, appActions.contains(first.title) { items.removeFirst() }
-                        if items.first?.kind == .separator { items.removeFirst() }
-                    }
-                    if !items.isEmpty { done(items) }
-                }
-            },
-            choose: { [weak self] item in
-                guard let self, let el = self.bannerElement(id: id) else { return }
-                // Route app actions through their reply handling.
-                if item.kind == .action, NotificationActions.appActions(of: el).contains(item.title) {
-                    self.performBannerAction(item.title, id: id)
-                    return
-                }
-                guard let window = Self.window(of: el) else { return }
-                self.logger.log("Banner menu item \(item.title)", tag: "Custom")
-                NCMenus.read(of: NCMenus.target(of: el), in: window, press: item, logger: self.logger) { [weak self] _ in
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.refreshBannerContent(id: id) }
-                }
-            })
-    }
-
-    private static func window(of el: AXUIElement) -> AXUIElement? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(el, kAXWindowAttribute as CFString, &value) == .success, let value,
-              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return (value as! AXUIElement)
-    }
-
-    // MARK: Custom banner actions
-
-    private let bannerActions = NotificationActions()
+    let bannerActions = NotificationActions()
     /// Interacting overlays refresh each sweep and suspend automatic dismissal.
-    private var interactingBanners: Set<String> = []
+    var interactingBanners: Set<String> = []
     /// Banners expanded only to stop them expiring, and released ones still to collapse; see
     /// holdBanner.
-    private var heldBanners: Set<String> = []
-    private var releasedBanners: Set<String> = []
+    var heldBanners: Set<String> = []
+    var releasedBanners: Set<String> = []
     /// Mirrors an open reply; typing goes to the real banner's field.
-    private var bannerReplyTimer: Timer?
-
-    private func bannerElement(id: String) -> AXUIElement? {
-        guard let ncApp else { return nil }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return nil }
-        for window in windows {
-            if let found = resolver.findBannerElements(in: window).first(where: { $0.identifier == id }) { return found }
-        }
-        return nil
-    }
-
-    private func toggleBannerDetails(id: String) {
-        guard let el = bannerElement(id: id) else { return }
-        interactingBanners.insert(id)
-        customBannerManager.holdOpen(key: overlayKey(id))
-        // Expanding or collapsing it themselves: no late collapse of ours should undo that.
-        releasedBanners.remove(id)
-        if heldBanners.remove(id) != nil {
-            // Expanded, or still expanding, to hold it: show the details it has. Asking again
-            // while it expands leaves Notification Center ignoring Hide Details. Once expanded the
-            // real one doesn't change size, so nothing else starts the sweep that resizes ours.
-            refreshBannerContent(id: id)
-            repositionVisibleWindows()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.refreshBannerContent(id: id)
-                self?.repositionVisibleWindows()
-            }
-            return
-        }
-        let collapsing = NotificationActions.isExpanded(el)
-        bannerActions.toggleDetails(of: el)
-        if collapsing { confirmCollapsed(id: id, tries: 3) }
-        // The real banner grows or shrinks, and the sweep that follows resizes ours.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.refreshBannerContent(id: id) }
-    }
-
-    /// macOS expires a banner after a few seconds unless the pointer is on it, and ours hides
-    /// it off screen, so it would expire under the pointer, even while its menu is open. An expanded
-    /// banner doesn't expire: expand the real one while the pointer is on ours, and collapse it
-    /// once the pointer and any menu have left, which restarts macOS's countdown as on a real one.
-    private func holdBanner(id: String, _ hovering: Bool) {
-        guard hovering else {
-            releaseBannerIfLeft(id: id)
-            return
-        }
-        // Hover also flickers on as ours resizes under a pointer that has already left.
-        guard isPointerOnBanner(id: id), !heldBanners.contains(id), let el = bannerElement(id: id),
-              !NotificationActions.isExpanded(el) else { return }
-        // Hold first so the sweep that sees it expand keeps ours collapsed.
-        heldBanners.insert(id)
-        guard el.performCustomAction(namedAnyOf: NCActionNames.showDetails) else {
-            heldBanners.remove(id)
-            return
-        }
-        watchHeldBanner(id: id)
-    }
-
-    /// Hover reports can miss the pointer leaving, as when ours shrinks under it, and a banner
-    /// held by mistake would never expire and keep the next ones from showing; so check where
-    /// the pointer is instead.
-    private func watchHeldBanner(id: String) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            guard let self, self.heldBanners.contains(id) else { return }
-            if !self.releaseBannerIfLeft(id: id) { self.watchHeldBanner(id: id) }
-        }
-    }
-
-    /// Collapses a held banner once neither the pointer nor a menu of ours is on it; true when
-    /// it's no longer held.
-    @discardableResult
-    private func releaseBannerIfLeft(id: String) -> Bool {
-        guard heldBanners.contains(id) else { return true }
-        guard !MenuAnchor.isOpen, !isPointerOnBanner(id: id) else { return false }
-        heldBanners.remove(id)
-        collapseReleased(id: id, tries: 4)
-        return true
-    }
-
-    /// The real banner can still be expanding when it's released, before it offers Hide Details;
-    /// look again shortly so it doesn't stay expanded and stop expiring.
-    private func collapseReleased(id: String, tries: Int) {
-        releasedBanners.insert(id)
-        guard let el = bannerElement(id: id) else {
-            releasedBanners.remove(id)
-            return
-        }
-        if NotificationActions.isExpanded(el) {
-            releasedBanners.remove(id)
-            el.performCustomAction(namedAnyOf: NCActionNames.hideDetails)
-            return
-        }
-        guard tries > 0 else {
-            releasedBanners.remove(id)
-            return
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            guard let self, self.releasedBanners.contains(id), !self.heldBanners.contains(id) else { return }
-            self.collapseReleased(id: id, tries: tries - 1)
-        }
-    }
-
-    /// Notification Center sometimes ignores Hide Details on a banner it has just expanded; ask
-    /// again until it shrinks, then hold it again if it shrank under the pointer.
-    private func confirmCollapsed(id: String, tries: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            guard let self, !self.heldBanners.contains(id), let el = self.bannerElement(id: id) else { return }
-            guard NotificationActions.isExpanded(el) else {
-                if self.isPointerOnBanner(id: id) { self.holdBanner(id: id, true) }
-                return
-            }
-            guard tries > 0 else { return }
-            el.performCustomAction(namedAnyOf: NCActionNames.hideDetails)
-            self.confirmCollapsed(id: id, tries: tries - 1)
-        }
-    }
-
-    private func isPointerOnBanner(id: String) -> Bool {
-        customBannerManager.frame(key: overlayKey(id))?.contains(NSEvent.mouseLocation) == true
-    }
-
-    private func performBannerAction(_ name: String, id: String) {
-        guard let el = bannerElement(id: id) else {
-            logger.log("Banner action \(name): its notification is gone", level: .warn, tag: "Custom")
-            return
-        }
-        interactingBanners.insert(id)
-        customBannerManager.holdOpen(key: overlayKey(id))
-        logger.log("Banner action \(name)", tag: "Custom")
-        let performed = bannerActions.perform(name, id: id, on: el) { [weak self] opensReply in
-            self?.refreshBannerContent(id: id)
-            if opensReply { self?.mirrorBannerReplies() }
-        }
-        if !performed {
-            logger.log("Banner action \(name) not offered by the notification; it offers \(NotificationActions.appActions(of: el))",
-                       level: .warn, tag: "Custom")
-        }
-    }
-
-    private func refreshBannerContent(id: String) {
-        guard let el = bannerElement(id: id),
-              let content = extractBannerContent(from: el, knownAppName: nil) else { return }
-        customBannerManager.update(key: overlayKey(id), content: content)
-    }
-
-    private func mirrorBannerReplies() {
-        guard bannerReplyTimer == nil else { return }
-        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                var replying = false
-                for id in self.interactingBanners {
-                    guard let el = self.bannerElement(id: id) else { continue }
-                    if NotificationActions.replyField(in: el) != nil { replying = true }
-                    self.refreshBannerContent(id: id)
-                }
-                if !replying {
-                    self.bannerReplyTimer?.invalidate()
-                    self.bannerReplyTimer = nil
-                }
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        bannerReplyTimer = timer
-    }
-
-    private func scheduleAutoDismiss(window: AXUIElement, info: RepositionTarget, generation gen: Int) {
-        guard let delay = settings?.autoDismissSeconds, delay > 0 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, self.isCurrentGeneration(gen, for: CFHash(window)) else { return }
-            _ = self.nextGeneration(for: CFHash(window))
-            self.dismissedKeys.insert(CFHash(window))
-            self.hideOffscreen(window, atX: info.windowOrigin.x)
-        }
-    }
-
-    /// Park legacy hosts permanently after dismissal; identified banners are closed individually.
-    private func retireUnderlyingWindow(_ window: AXUIElement) {
-        let key = CFHash(window)
-        let gen = nextGeneration(for: key)
-        dismissedKeys.insert(key)
-        let x = window.point()?.x ?? Self.parkPoint.x
-        hideOffscreen(window, atX: x)
-        for delay in [0.05, 0.2, 0.5, 1.0] as [Double] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.isCurrentGeneration(gen, for: key),
-                      self.dismissedKeys.contains(key) else { return }
-                self.hideOffscreen(window, atX: x)
-            }
-        }
-    }
-
-    @discardableResult
-    private func setWindowPosition(_ window: AXUIElement, to point: CGPoint) -> CGPoint {
-        var p = point
-        guard let value = AXValueCreate(.cgPoint, &p) else { return point }
-        AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, value)
-        let actual = window.point() ?? point
-        let key = CFHash(window)
-        lastSelfSetPositions[key] = actual
-        lastRepositionAt[key] = Date()
-        return actual
-    }
-
-    private static func activeScreen() -> NSScreen? {
-        let mouse = NSEvent.mouseLocation
-        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
-    }
-
-    private func screenContainingAxPoint(_ axPoint: CGPoint) -> NSScreen? {
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        let nsPoint = CGPoint(x: axPoint.x, y: primaryHeight - axPoint.y)
-        return NSScreen.screens.first { $0.frame.contains(nsPoint) }
-    }
-
-    @discardableResult
-    private func hideOffscreen(_ window: AXUIElement, atX x: CGFloat) -> CGPoint {
-        if isProtectedWidget(window) {
-            logger.log("Refused to park a desktop widget off-screen — left it in place", level: .warn, tag: "Widget")
-            return window.point() ?? .zero
-        }
-        return setWindowPosition(window, to: CGPoint(x: x, y: -9999))
-    }
-
-    private func isProtectedWidget(_ window: AXUIElement) -> Bool {
-        settings?.protectDesktopWidgets == true && findBannerElement(in: window) == nil
-    }
-
-    /// Use AXExpanded or Edit Widgets to detect the panel; the latter appears earlier during
-    /// opening.
-    /// A notification list also hosts banner piles, and focus persists after closing.
-    /// Fall back to focus only on releases without AXExpanded.
-    private func isNCPanelOpen(_ window: AXUIElement) -> Bool {
-        switch ncExpandedState() {
-        case .open: return true
-        case .closed: return Self.containsPanelContent(window)
-        case .unsupported: return Self.containsPanelContent(window) || isNCFocusedWindow(window)
-        }
-    }
-
-    private enum NCExpandedState { case open, closed, unsupported }
-
-    private func ncExpandedState() -> NCExpandedState {
-        guard let app = ncApp else { return .unsupported }
-        var expanded: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, "AXExpanded" as CFString, &expanded) == .success,
-              let value = expanded as? Bool else { return .unsupported }
-        return value ? .open : .closed
-    }
-
-    /// Cheap native expansion check for each follow frame.
-    private func isNCExpanded() -> Bool { ncExpandedState() == .open }
-
-    private func isNCFocusedWindow(_ window: AXUIElement) -> Bool {
-        guard let app = ncApp else { return false }
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &focused) == .success,
-              let focused else { return false }
-        return CFEqual(focused, window)
-    }
-
-    /// Preserve native placement when panel movement is disabled; otherwise align with the banner
-    /// screen.
-    /// The native size cannot be changed, so moving to a smaller screen can clip the bottom.
-    private func placePanel(_ window: AXUIElement, size: CGSize, from current: CGPoint, bannerScreen: NSScreen) {
-        guard settings?.avoidNCPanel == false, let primary = NSScreen.screens.first else { return }
-        nativePiles.removeValue(forKey: CFHash(window))
-        func axTopLeft(_ screen: NSScreen) -> CGPoint {
-            CGPoint(x: screen.frame.minX, y: primary.frame.maxY - screen.frame.maxY)
-        }
-        let target = axTopLeft(bannerScreen)
-        let onTarget = hypot(current.x - target.x, current.y - target.y) <= 1
-            || hypot(current.x + size.width - bannerScreen.frame.maxX, current.y - target.y) <= 1
-        guard !onTarget else { return }
-        // The panel sits at the window's top right; line that corner up with the screen's.
-        let origin = CGPoint(x: bannerScreen.frame.maxX - size.width, y: target.y)
-        setWindowPosition(window, to: origin)
-        lastSelfSetPositions[CFHash(window)] = origin
-        logger.log("Notification Center panel opened — moved to the banners' screen", tag: "Banner")
-    }
-
-    /// Measure from the highest list row, including expanded stack headers above the first banner.
-    private static func pileTop(above banner: AXUIElement) -> CGFloat? {
-        let own = banner.point()?.y
-        var parentRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(banner, kAXParentAttribute as CFString, &parentRef) == .success,
-              let parentRef, CFGetTypeID(parentRef) == AXUIElementGetTypeID() else { return own }
-        let list = parentRef as! AXUIElement
-        guard list.stringAttribute(kAXIdentifierAttribute as String) == "AXNotificationListItems" else { return own }
-        let rows = list.children().compactMap { $0.point()?.y }
-        return rows.min() ?? own
-    }
-
-    private static let panelOnlyIdentifiers: Set<String> = ["widget-editor-button"]
-
-    /// Stop traversal at banners because panel markers sit above them.
-    private static func containsPanelContent(_ el: AXUIElement, depth: Int = 0) -> Bool {
-        guard depth < 7 else { return false }
-        if let id = el.stringAttribute(kAXIdentifierAttribute as String), panelOnlyIdentifiers.contains(id) {
-            return true
-        }
-        if let sub = el.stringAttribute(kAXSubroleAttribute as String), AppNameResolver.bannerSubroles.contains(sub) {
-            return false
-        }
-        return el.children().contains { containsPanelContent($0, depth: depth + 1) }
-    }
-
-    private func logSkippedOnce(_ window: AXUIElement, reason: String, tag: String, size: CGSize, pos: CGPoint) {
-        let key = CFHash(window)
-        guard !loggedSkippedKeys.contains(key) else { return }
-        loggedSkippedKeys.insert(key)
-        let subrole = window.stringAttribute(kAXSubroleAttribute as String) ?? "none"
-        logger.log("\(reason) — \(Int(size.width))×\(Int(size.height)) at (\(Int(pos.x)),\(Int(pos.y))), subrole=\(subrole)", level: .debug, tag: tag)
-    }
+    var bannerReplyTimer: Timer?
 }

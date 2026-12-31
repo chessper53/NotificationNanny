@@ -26,8 +26,9 @@ package enum NotificationSoundChoice: Codable, Hashable {
     }
 }
 
-/// Sound overrides independent of placement groups. Each app may belong to one sound group.
-package struct SoundGroup: Identifiable, Codable, Equatable {
+/// Sound overrides independent of placement groups. Each app may belong to one sound group
+/// matched by app alone, and to any number with keywords.
+package struct SoundGroup: Identifiable, Codable, Equatable, NotificationMatchingGroup {
     package var id: UUID
     package var name: String
     package var appNames: [String]
@@ -35,18 +36,21 @@ package struct SoundGroup: Identifiable, Codable, Equatable {
     package var sound: NotificationSoundChoice?
     /// Volume multiplier from 0 to 1; All apps' volume applies when the sound is inherited.
     package var volume: Double
+    /// nil matches by app alone; see GroupMatcher.
+    package var keywords: [String]?
 
     package init(id: UUID = UUID(), name: String, appNames: [String] = [],
-                 sound: NotificationSoundChoice? = nil, volume: Double = 1) {
+                 sound: NotificationSoundChoice? = nil, volume: Double = 1, keywords: [String]? = nil) {
         self.id = id
         self.name = name
         self.appNames = appNames
         self.sound = sound
         self.volume = volume
+        self.keywords = keywords
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, appNames, sound, volume
+        case id, name, appNames, sound, volume, keywords
     }
 
     package init(from decoder: Decoder) throws {
@@ -56,5 +60,16 @@ package struct SoundGroup: Identifiable, Codable, Equatable {
         appNames = try c.decodeIfPresent([String].self, forKey: .appNames) ?? []
         sound    = try c.decodeIfPresent(NotificationSoundChoice.self, forKey: .sound)
         volume   = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 1
+        keywords = try c.decodeIfPresent([String].self, forKey: .keywords)
+    }
+
+    package func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(appNames, forKey: .appNames)
+        try c.encodeIfPresent(sound, forKey: .sound)
+        try c.encode(volume, forKey: .volume)
+        try c.encodeIfPresent(keywords, forKey: .keywords)
     }
 }

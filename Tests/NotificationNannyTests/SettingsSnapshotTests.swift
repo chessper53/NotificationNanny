@@ -51,6 +51,7 @@ struct SettingsSnapshotTests {
             ("general", AnyView(GeneralTabView()), []),
             ("diagnostics", AnyView(DebugTabView()), Self.visualReview ? [] : Self.diagnosticsClicks),
             ("help", AnyView(HelpTabView()), []),
+            ("whats-new", AnyView(WhatsNewSheet(version: "8.0.7", lines: WhatsNew.notes["8.0.7"] ?? []) {}), []),
         ]
 
         let variants: [(suffix: String, size: NSSize, active: Bool)] = Self.visualReview ? [

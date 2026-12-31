@@ -24,6 +24,9 @@
 "Updating via Homebrew…" = "Mise à jour via Homebrew…";
 "Relaunch to apply changes" = "Relancez pour appliquer les modifications";
 "Update failed" = "Échec de la mise à jour";
+"v%@ is available" = "v%@ est disponible";
+"Updated to v%@" = "Mis à jour vers v%@";
+"v%@ available. Click to update." = "v%@ disponible. Cliquez pour mettre à jour.";
 
 /* Shared controls */
 "Horizontal" = "Horizontal";
@@ -35,11 +38,22 @@
 "Save" = "Enregistrer";
 "Send" = "Envoyer";
 "Send Test Notification" = "Envoyer une notification test";
+"Test Notification" = "Notification test";
+"Thank you for using NotificationNanny!" = "Merci d'utiliser NotificationNanny !";
 
 /* Position tab */
 "Choose where banners appear. Drag the banner on the preview. It matches your real screen exactly." = "Choisissez où les bannières apparaissent. Faites glisser la bannière dans l'aperçu. Il correspond exactement à votre écran.";
 "Default Position" = "Position par défaut";
 "Auto" = "Auto";
+"Top Left" = "En haut à gauche";
+"Top Center" = "En haut au centre";
+"Top Right" = "En haut à droite";
+"Middle Left" = "Au milieu à gauche";
+"Middle Center" = "Au centre";
+"Middle Right" = "Au milieu à droite";
+"Bottom Left" = "En bas à gauche";
+"Bottom Center" = "En bas au centre";
+"Bottom Right" = "En bas à droite";
 
 /* Banner tab */
 "Default Scale" = "Échelle par défaut";
@@ -62,6 +76,26 @@
 "Color" = "Couleur";
 "Test" = "Tester";
 "px" = "px";
+"Blur Text" = "Flouter le texte";
+"Always blur" = "Toujours flouter";
+"Never blur" = "Ne jamais flouter";
+"Red" = "Rouge";
+"Orange" = "Orange";
+"Yellow" = "Jaune";
+"Green" = "Vert";
+"Teal" = "Turquoise";
+"Blue" = "Bleu";
+"Purple" = "Violet";
+"Pink" = "Rose";
+"White" = "Blanc";
+"Black" = "Noir";
+"Fade" = "Fondu";
+"Scale animation" = "Échelle";
+"Bounce" = "Rebond";
+"Drop" = "Chute";
+"Slide" = "Glissement";
+"Rise" = "Montée";
+"Swing" = "Balancement";
 
 
 /* Exception groups */
@@ -73,6 +107,10 @@
 "Default" = "Par défaut";
 "Assigned Apps" = "Apps assignées";
 "No apps seen yet. Receive a notification from any app and it will appear here." = "Aucune app détectée pour l'instant. Recevez une notification de n'importe quelle app et elle apparaîtra ici.";
+"Filter" = "Filtrer";
+"No apps match your filter." = "Aucune app ne correspond à votre filtre.";
+"in “%@”" = "dans « %@ »";
+"Assigning this app here will move it out of this group." = "Attribuer cette app ici la retirera de ce groupe.";
 
 /* Presets tab */
 "Save and switch between named configurations. Presets capture your full setup including per-app rules." = "Enregistrez et basculez entre des configurations nommées. Les préréglages capturent toute votre configuration, y compris les règles par app.";
@@ -81,6 +119,8 @@
 "Done" = "Terminé";
 "Replace your current exception groups?" = "Remplacer vos groupes d'exceptions actuels ?";
 "Apply Preset" = "Appliquer le préréglage";
+"Applied!" = "Appliqué !";
+"“%@” was saved with a different set of exception groups. Applying it replaces your current groups, and this can't be undone." = "« %@ » a été enregistré avec d'autres groupes d'exceptions. L'appliquer remplace vos groupes actuels, et cette action est irréversible.";
 
 /* General tab */
 "App-wide settings for startup, timing, and notification behaviour. These apply globally and are not affected by presets or per-app rules." = "Réglages généraux du démarrage, de la synchronisation et du comportement des notifications. Ils s'appliquent globalement et ne sont pas affectés par les préréglages ou les règles par app.";
@@ -111,6 +151,7 @@
 "Placement & safety" = "Placement et sécurité";
 "Send to the screen with the cursor" = "Envoyer vers l'écran contenant le curseur";
 "Don't move Notification Center" = "Ne pas déplacer le Centre de notifications";
+"When on, Notification Center opens on the screen whose clock you click. When off, it always moves to the screen your banners go to, and on a smaller screen than the one it opened on, its bottom is cut off." = "Activé, le Centre de notifications s'ouvre sur l'écran dont vous cliquez l'horloge. Désactivé, il est toujours déplacé vers l'écran de vos bannières, et sur un écran plus petit que celui où il s'est ouvert, son bas est coupé.";
 "Don't move desktop widgets" = "Ne pas déplacer les widgets du bureau";
 "Hold banners while display is asleep" = "Conserver les bannières pendant la veille de l'écran";
 "Reset All Settings" = "Réinitialiser tous les réglages";
@@ -193,12 +234,12 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "NotificationNanny peut afficher sa propre liste quand vous cliquez sur l'horloge, à la place du Centre de notifications. Vos notifications restent dans le Centre de notifications : c'est une autre vue de celles-ci, et tout ce que vous y faites y est renvoyé.";
 "Notification Center" = "Centre de notifications";
 "Use NotificationNanny's Notification Center" = "Utiliser le Centre de notifications de NotificationNanny";
+"Automatically remove notifications older than the 25 newest" = "Ne garder automatiquement que les 25 notifications les plus récentes";
 "List" = "Liste";
 "App filter above your notifications" = "Filtre par app au-dessus des notifications";
 "A row of apps above the list; click one to see only its notifications." = "Une rangée d'apps au-dessus de la liste ; cliquez sur l'une pour ne voir que ses notifications.";
 "Widgets" = "Widgets";
 "Widgets are drawn by their own apps, so NotificationNanny can only show them as live pictures of the real ones. That needs Screen Recording. Leave this off and widgets are simply left out." = "Les widgets sont dessinés par leurs propres apps, NotificationNanny ne peut donc les montrer que comme des images en direct des vrais. Cela demande l'enregistrement de l'écran. Laissez ceci désactivé et les widgets sont simplement omis.";
-"Widgets are in beta and can make Notification Center slower to open for now." = "Les widgets sont en bêta et peuvent pour l'instant ralentir l'ouverture du Centre de notifications.";
 "Show widgets" = "Afficher les widgets";
 "Screen Recording is allowed" = "L'enregistrement de l'écran est autorisé";
 "Screen Recording isn't allowed yet" = "L'enregistrement de l'écran n'est pas encore autorisé";
@@ -310,3 +351,63 @@
 "Couldn't remove it. Turn it off in System Settings instead." = "Impossible de la retirer. Désactivez-la plutôt dans Réglages Système.";
 "Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off." = "Seulement pour « Envoyer une notification test ». Sans cela, les notifications test viennent de l’Éditeur de script. macOS ne permet de les désactiver que dans Réglages Système.";
 "Opens NotificationNanny when you log in. macOS lists it under Login Items." = "Ouvre NotificationNanny à l’ouverture de session. macOS l’affiche dans « Ouverture ».";
+
+/* Self check */
+"NotificationNanny check" = "Vérification NotificationNanny";
+"macOS was updated. This checks that your banners still work." = "macOS a été mis à jour. Cette vérification s’assure que vos bannières fonctionnent toujours.";
+"This checks that your banners still work." = "Cette vérification s’assure que vos bannières fonctionnent toujours.";
+"NotificationNanny may not work on macOS %@" = "NotificationNanny risque de ne pas fonctionner sous macOS %@";
+"Run Check Again" = "Vérifier à nouveau";
+"Report a Bug…" = "Signaler un bug…";
+"Checking…" = "Vérification…";
+"Self check" = "Autovérification";
+"Run Self Check" = "Lancer l’autovérification";
+"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update." = "Envoie une notification test et vérifie que NotificationNanny la détecte, la lit et la place au bon endroit. Elle se lance aussi d’elle-même après une mise à jour de macOS.";
+"Not run yet" = "Jamais lancée";
+"Passed on macOS %@" = "Réussie sous macOS %@";
+"Failed on macOS %@" = "Échouée sous macOS %@";
+"Inconclusive on macOS %@" = "Non concluante sous macOS %@";
+"NotificationNanny saw, read and placed the test banner." = "NotificationNanny a détecté, lu et placé la bannière test.";
+"NotificationNanny didn't find the test banner. If a Focus is on, turn it off and run the check again." = "NotificationNanny n’a pas trouvé la bannière test. Si un mode de concentration est activé, désactivez-le et relancez la vérification.";
+"NotificationNanny found the test banner but couldn't read it." = "NotificationNanny a trouvé la bannière test mais n’a pas pu la lire.";
+"NotificationNanny read the test banner but couldn't show its own banner for it." = "NotificationNanny a lu la bannière test mais n’a pas pu afficher sa propre bannière.";
+"NotificationNanny read the test banner but couldn't move it to its place." = "NotificationNanny a lu la bannière test mais n’a pas pu la placer au bon endroit.";
+"The test banner didn't appear. Notifications may be off for NotificationNanny." = "La bannière test ne s’est pas affichée. Les notifications sont peut-être désactivées pour NotificationNanny.";
+"Notification Center was open during the check. Close it and run the check again." = "Le Centre de notifications était ouvert pendant la vérification. Fermez-le et relancez la vérification.";
+"Turn NotificationNanny on to run the check." = "Activez NotificationNanny pour lancer la vérification.";
+"Resume NotificationNanny to run the check." = "Reprenez NotificationNanny pour lancer la vérification.";
+"Allow Accessibility to run the check." = "Autorisez l’accès Accessibilité pour lancer la vérification.";
+"Unlock the screen to run the check." = "Déverrouillez l’écran pour lancer la vérification.";
+"The test banner didn't appear, perhaps because a Focus is on. The check runs once more later." = "La bannière test ne s’est pas affichée, peut-être parce qu’un mode de concentration est activé. La vérification sera relancée une fois plus tard.";
+"NotificationNanny was paused for screen sharing during the check. Run the check again after sharing." = "NotificationNanny était suspendu pendant le partage d’écran lors de la vérification. Relancez la vérification après le partage.";
+"NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny n’est pas autorisé à envoyer des notifications, la vérification automatique a donc été ignorée. Lancez l’autovérification pour tester quand même.";
+"Stop sharing your screen to run the check." = "Arrêtez le partage d’écran pour lancer la vérification.";
+"(check %@)" = "(vérification %@)";
+"NotificationNanny can't see your banners right now" = "NotificationNanny ne voit pas vos bannières pour le moment";
+"Notification Center isn't showing its banners to Accessibility. Restarting your Mac or changing displays usually fixes this." = "Le Centre de notifications ne rend pas ses bannières visibles pour l’accessibilité. Redémarrer votre Mac ou modifier la configuration des écrans règle généralement le problème.";
+
+/* Keyword rules */
+"Keywords" = "Mots clés";
+"Add words, separated by commas" = "Ajoutez des mots, séparés par des virgules";
+"Add" = "Ajouter";
+"Remove keyword" = "Supprimer le mot clé";
+"Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above." = "Concerne les notifications dont le titre ou le texte contient l'un de ces mots. Laissez vide pour concerner toutes les notifications des apps ci-dessus.";
+"No apps picked, so these words match notifications from every app." = "Aucune app choisie : ces mots concernent les notifications de toutes les apps.";
+"Hide banners" = "Masquer les bannières";
+"Matching notifications don't show a banner. They still go to Notification Center." = "Les notifications concernées n'affichent pas de bannière. Elles arrivent quand même dans le Centre de notifications.";
+"Matches notifications by keywords" = "Concerne les notifications selon des mots clés";
+"Hides its banners" = "Masque ses bannières";
+
+/* Update dot and what's new */
+"Update to %@…" = "Mettre à jour vers %@…";
+"What's new in NotificationNanny" = "Nouveautés de NotificationNanny";
+"Version %@" = "Version %@";
+"Continue" = "Continuer";
+"All release notes" = "Toutes les notes de version";
+"Enjoying NotificationNanny?" = "Vous aimez NotificationNanny ?";
+"A star on GitHub helps others find it." = "Une étoile sur GitHub aide d'autres personnes à le trouver.";
+"Star on GitHub" = "Ajouter une étoile sur GitHub";
+"Close" = "Fermer";
+"Exception groups can match words in a notification." = "Les groupes d'exception peuvent reconnaître des mots dans une notification.";
+"Banners from different groups keep their own spots." = "Les bannières de groupes différents gardent chacune leur place.";
+"A check after macOS updates tells you if something broke." = "Une vérification après les mises à jour de macOS vous signale si quelque chose ne fonctionne plus.";

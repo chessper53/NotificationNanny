@@ -39,7 +39,7 @@ struct DiagItem: Identifiable {
 
 /// Builds the diagnostics health report shown in the Diagnostics tab and attached to bug reports.
 @MainActor
-enum Diagnostics {
+package enum Diagnostics {
     private static let repoURL = "https://github.com/chessper53/NotificationNanny"
 
     static func collect(settings: AppSettings,
@@ -95,6 +95,9 @@ enum Diagnostics {
                 status: repositioner.isObserving ? .ok : .warn
             ))
         }
+
+        r.append(selfCheckItem(repositioner.selfCheck.lastResult))
+        if repositioner.isObserving { r.append(bannerVisibilityItem(repositioner.bannerVisibility)) }
 
         let customBannerActive = settings.shouldUseCustomBanner(for: nil)
         var customReason = ""
@@ -198,6 +201,44 @@ enum Diagnostics {
         }
 
         return r
+    }
+
+    static func selfCheckItem(_ result: SelfCheckResult?) -> DiagItem {
+        guard let result else { return DiagItem(label: "Self check", detail: "Not run yet", status: .info) }
+        let status: DiagStatus
+        switch result.outcome {
+        case .passed: status = .ok
+        case .failed: status = .fail
+        case .inconclusive: status = .info
+        }
+        return DiagItem(label: "Self check", detail: result.summary, status: status)
+    }
+
+    static func bannerVisibilityItem(_ visibility: BannerVisibility) -> DiagItem {
+        let label = "Banner visibility"
+        switch visibility {
+        case .normal:
+            return DiagItem(label: label, detail: "Notification Center exposes its banners", status: .ok)
+        case .suspect:
+            return DiagItem(label: label, detail: "A banner arrived that Accessibility couldn't read", status: .info)
+        case .viaHitTest:
+            return DiagItem(label: label,
+                            detail: "Found by hit testing; Notification Center's window list is stale",
+                            status: .warn)
+        case .blind:
+            return DiagItem(label: label,
+                            detail: "Notification Center isn't exposing its banners to Accessibility; restarting the Mac or changing displays usually fixes it",
+                            status: .fail)
+        }
+    }
+
+    /// Opens the prefilled GitHub issue and copies the full report, which may not fit in the URL.
+    package static func openBugReport(settings: AppSettings, repositioner: NotificationRepositioner,
+                                      launchAtLogin: LaunchAtLogin, title: String = "Bug: ") {
+        let items = collect(settings: settings, repositioner: repositioner, launchAtLogin: launchAtLogin)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(fullReport(items), forType: .string)
+        if let url = bugReportURL(items: items, title: title) { NSWorkspace.shared.open(url) }
     }
 
     /// macOS keeps crash reports for a while, so an old one alone is no sign of trouble now.
@@ -319,7 +360,7 @@ enum Diagnostics {
     }
 
     /// Prefills a bug report with diagnostics and capped logs to stay within URL limits.
-    static func bugReportURL(items: [DiagItem]) -> URL? {
+    static func bugReportURL(items: [DiagItem], title: String = "Bug: ") -> URL? {
         let diag = reportText(items)
         let allLogs = NannyLogger.shared.exportText()
         // Include the session that crashed, which may precede the current log.
@@ -363,7 +404,7 @@ enum Diagnostics {
 
         var comps = URLComponents(string: "\(repoURL)/issues/new")
         comps?.queryItems = [
-            URLQueryItem(name: "title", value: "Bug: "),
+            URLQueryItem(name: "title", value: title),
             URLQueryItem(name: "labels", value: "bug"),
             URLQueryItem(name: "body", value: body),
         ]

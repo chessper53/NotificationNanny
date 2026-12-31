@@ -10,7 +10,10 @@ struct BannerScopeBar: View {
 
     var body: some View {
         GroupScopeBar(selection: $groupID, allTitleKey: "All apps",
-                      groups: settings.appGroups.map { .init(id: $0.id, name: $0.name) },
+                      groups: settings.appGroups.map {
+                          .init(id: $0.id, name: $0.name, matchesKeywords: GroupMatcher.hasKeywords($0),
+                                hidesBanners: $0.hidesItsBanners)
+                      },
                       newTitleKey: "New exception group",
                       deleteHelpKey: "Delete exception group",
                       emptyNoteKey: "Want different settings for some apps? Make an exception group of them, and pick what's different.",
@@ -35,10 +38,18 @@ struct BannerGroupEditor: View {
         if let group {
             VStack(alignment: .leading, spacing: 14) {
                 appsCard(group)
-                scaleCard(group)
-                backgroundCard(group)
-                animationCard(group)
-                redactionCard(group)
+                GroupKeywordsCard(keywords: group.keywords, hasApps: !group.appNames.isEmpty) { words in
+                    settings.setKeywords(words, forGroup: groupID)
+                }
+                // Only text can say which banners to hide; macOS hides a whole app's itself.
+                if GroupMatcher.hasKeywords(group) { hideCard(group) }
+                // A hidden banner shows nothing, so the cards about its look are left out.
+                if !group.hidesItsBanners {
+                    scaleCard(group)
+                    backgroundCard(group)
+                    animationCard(group)
+                    redactionCard(group)
+                }
 
                 Button { repositioner.sendTestNotification(groupID: group.id) } label: {
                     Label {
@@ -50,6 +61,16 @@ struct BannerGroupEditor: View {
                 }
                 .buttonStyle(.nannyProminent).controlSize(.regular)
             }
+        }
+    }
+
+    private func hideCard(_ group: AppGroup) -> some View {
+        SettingsCard {
+            SettingsToggleRow("Hide banners", isOn: Binding(
+                get: { settings.group(by: group.id)?.hidesBanners == true },
+                // Off is stored as no value, as groups saved before this setting have.
+                set: { on in update { $0.hidesBanners = on ? true : nil } }
+            ), detail: "Matching notifications don't show a banner. They still go to Notification Center.")
         }
     }
 
@@ -141,7 +162,8 @@ struct BannerGroupEditor: View {
 
     private func appsCard(_ group: AppGroup) -> some View {
         GroupAppPicker(assigned: group.appNames, knownApps: settings.knownAppNames,
-                       owner: { settings.group(for: $0)?.name },
+                       // A keyword group takes an app without moving it out of its other group.
+                       owner: { GroupMatcher.hasKeywords(group) ? nil : settings.group(for: $0)?.name },
                        noteKey: "Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most.",
                        onAdd: { settings.addApp($0, toGroup: group.id) },
                        onRemove: { settings.removeApp($0, fromGroup: group.id) })

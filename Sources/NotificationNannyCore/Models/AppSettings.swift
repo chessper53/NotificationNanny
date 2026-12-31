@@ -570,9 +570,21 @@ package final class AppSettings: ObservableObject {
         )
     }
 
+    /// The group an app's notifications use when their text is unknown: groups with keywords
+    /// can't match then.
     func group(for appName: String) -> AppGroup? {
-        appGroups.first { $0.appNames.contains(appName) }
+        GroupMatcher.group(in: appGroups, app: appName, text: nil)
     }
+
+    package func groupID(forApp appName: String?, text: () -> NotificationText?) -> UUID? {
+        GroupMatcher.group(in: appGroups, app: appName, text: text)?.id
+    }
+
+    package func hidesBanners(forGroupID groupID: UUID?) -> Bool {
+        groupID.flatMap { group(by: $0) }?.hidesItsBanners == true
+    }
+
+    package var hidesAnyBanners: Bool { appGroups.contains(where: \.hidesItsBanners) }
 
     func group(by id: UUID) -> AppGroup? {
         appGroups.first { $0.id == id }
@@ -629,11 +641,27 @@ package final class AppSettings: ObservableObject {
     func addApp(_ appName: String, toGroup groupID: UUID) {
         guard appGroups.contains(where: { $0.id == groupID }) else { return }
         var updated = appGroups
-        for i in updated.indices { updated[i].appNames.removeAll { $0 == appName } }
-        if let i = updated.firstIndex(where: { $0.id == groupID }) {
+        if let target = updated.first(where: { $0.id == groupID }) {
+            let leaving = Set(GroupMatcher.groupsReleasing(appName, joining: target, from: updated))
+            for i in updated.indices where leaving.contains(updated[i].id) {
+                updated[i].appNames.removeAll { $0 == appName }
+            }
+        }
+        if let i = updated.firstIndex(where: { $0.id == groupID }), !updated[i].appNames.contains(appName) {
             updated[i].appNames.append(appName)
             updated[i].appNames.sort { $0.localizedStandardCompare($1) == .orderedAscending }
         }
+        appGroups = updated
+    }
+
+    /// Keeps each app in one group matched by app alone; see `GroupMatcher.appsReleased`.
+    func setKeywords(_ keywords: [String]?, forGroup groupID: UUID) {
+        guard let i = appGroups.firstIndex(where: { $0.id == groupID }) else { return }
+        var updated = appGroups
+        let released = Set(GroupMatcher.appsReleased(by: updated[i], settingKeywords: keywords, in: updated))
+        updated[i].keywords = keywords
+        updated[i].appNames.removeAll { released.contains($0) }
+        guard updated != appGroups else { return }
         appGroups = updated
     }
 
@@ -647,13 +675,20 @@ package final class AppSettings: ObservableObject {
 
     // MARK: Sound groups
 
+    /// The sound group an app's notifications use when their text is unknown.
     package func soundGroup(for appName: String) -> SoundGroup? {
-        soundGroups.first { $0.appNames.contains(appName) }
+        GroupMatcher.group(in: soundGroups, app: appName, text: nil)
     }
 
-    /// Resolve the app's group sound and volume, falling back to All apps when inherited.
     package func notificationSound(for appName: String) -> (sound: String, volume: Double)? {
-        guard let group = soundGroup(for: appName) else {
+        notificationSound(forApp: appName, text: { nil })
+    }
+
+    /// Resolve the notification's group sound and volume, falling back to All apps when
+    /// inherited.
+    package func notificationSound(forApp appName: String,
+                                   text: () -> NotificationText?) -> (sound: String, volume: Double)? {
+        guard let group = GroupMatcher.group(in: soundGroups, app: appName, text: text) else {
             return allAppsSound.map { ($0, allAppsSoundVolume) }
         }
         switch group.sound {
@@ -696,12 +731,28 @@ package final class AppSettings: ObservableObject {
     func addApp(_ appName: String, toSoundGroup groupID: UUID) {
         guard soundGroups.contains(where: { $0.id == groupID }) else { return }
         var updated = soundGroups
-        for i in updated.indices { updated[i].appNames.removeAll { $0 == appName } }
-        if let i = updated.firstIndex(where: { $0.id == groupID }) {
+        if let target = updated.first(where: { $0.id == groupID }) {
+            let leaving = Set(GroupMatcher.groupsReleasing(appName, joining: target, from: updated))
+            for i in updated.indices where leaving.contains(updated[i].id) {
+                updated[i].appNames.removeAll { $0 == appName }
+            }
+        }
+        if let i = updated.firstIndex(where: { $0.id == groupID }), !updated[i].appNames.contains(appName) {
             updated[i].appNames.append(appName)
             updated[i].appNames.sort { $0.localizedStandardCompare($1) == .orderedAscending }
         }
         soundGroups = updated
+    }
+
+    /// Keeps each app in one sound group matched by app alone; see `GroupMatcher.appsReleased`.
+    func setKeywords(_ keywords: [String]?, forSoundGroup groupID: UUID) {
+        let released = soundGroup(by: groupID).map {
+            Set(GroupMatcher.appsReleased(by: $0, settingKeywords: keywords, in: soundGroups))
+        } ?? []
+        updateSoundGroup(groupID) { group in
+            group.keywords = keywords
+            group.appNames.removeAll { released.contains($0) }
+        }
     }
 
     func removeApp(_ appName: String, fromSoundGroup groupID: UUID) {

@@ -28,7 +28,7 @@ final class NotificationSounds {
 
     /// Resolve only new banners and play each sound once per sweep, even for simultaneous arrivals.
     func sweep(_ banners: [(id: String, appName: () -> String?)],
-               soundFor: (String) -> (sound: String, volume: Double)?) {
+               soundFor: (_ app: String, _ id: String) -> (sound: String, volume: Double)?) {
         guard baselineTaken else {
             banners.forEach { markHeard($0.id) }
             baselineTaken = true
@@ -43,7 +43,7 @@ final class NotificationSounds {
                 continue
             }
             markHeard(banner.id)
-            guard let (sound, volume) = soundFor(app) else { continue }
+            guard let (sound, volume) = soundFor(app, banner.id) else { continue }
             let louder = max(toPlay[sound]?.volume ?? 0, volume)
             toPlay[sound] = (louder, (toPlay[sound]?.apps ?? []) + [app])
         }

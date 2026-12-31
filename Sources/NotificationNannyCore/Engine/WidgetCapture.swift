@@ -5,23 +5,32 @@ import AppKit
 /// Keep part of the host on screen so widgets continue rendering; see NCPanelTakeover.
 @MainActor
 final class WidgetCapture {
-    /// Captures rectangles in points from the native window's top left corner.
+    /// Captures rectangles in points from the native window's top left corner; blank crops are
+    /// left out, so a caller never replaces a good picture with one.
     func capture(windowID: CGWindowID, rects: [String: CGRect]) async -> [String: NSImage] {
         guard !rects.isEmpty else { return [:] }
-        if let cached, cached.windowID == windowID {
-            let images = await capture(cached, rects: rects)
-            if !images.isEmpty { return images }
+        // Reuse the window lookup until a capture fails; a blank result is no reason to list
+        // every window again.
+        if let cached, cached.windowID == windowID, let images = await capture(cached, rects: rects) {
+            return images
         }
-        // Reuse the window lookup until capture fails to avoid listing every system window each
-        // time.
         cached = nil
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false),
-              let window = content.windows.first(where: { $0.windowID == windowID }) else { return [:] }
+        guard let window = await Self.lookUp(windowID) else { return [:] }
         cached = window
-        return await capture(window, rects: rects)
+        return await capture(window, rects: rects) ?? [:]
     }
 
     private var cached: SCWindow?
+
+    /// Tries the shorter list of windows on screen before every window.
+    private static func lookUp(_ windowID: CGWindowID) async -> SCWindow? {
+        for onScreenOnly in [true, false] {
+            guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: onScreenOnly)
+            else { continue }
+            if let window = content.windows.first(where: { $0.windowID == windowID }) { return window }
+        }
+        return nil
+    }
 
     /// Reject nearly uniform captures taken while a window moves or a widget redraws.
     nonisolated static func isBlank(_ image: CGImage) -> Bool {
@@ -51,7 +60,28 @@ final class WidgetCapture {
         return highest - lowest < 12
     }
 
-    private func capture(_ window: SCWindow, rects: [String: CGRect]) async -> [String: NSImage] {
+    /// One widget's part of a capture, with its size in points.
+    struct Crop: @unchecked Sendable {
+        let image: CGImage
+        let size: CGSize
+    }
+
+    /// Cuts each widget out of the capture and drops blank ones; pure image work, safe off the
+    /// main thread.
+    nonisolated static func crops(of image: CGImage, area: CGRect, scale: CGFloat,
+                                  rects: [String: CGRect]) -> [String: Crop] {
+        var result: [String: Crop] = [:]
+        for (id, rect) in rects {
+            let pixels = CGRect(x: (rect.minX - area.minX) * scale, y: (rect.minY - area.minY) * scale,
+                                width: rect.width * scale, height: rect.height * scale).integral
+            guard let part = image.cropping(to: pixels), !isBlank(part) else { continue }
+            result[id] = Crop(image: part, size: rect.size)
+        }
+        return result
+    }
+
+    /// Nil when ScreenCaptureKit failed, so the window is looked up again.
+    private func capture(_ window: SCWindow, rects: [String: CGRect]) async -> [String: NSImage]? {
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let scale = CGFloat(filter.pointPixelScale)
         // Capture the widget bounds only; the fullscreen host is much larger.
@@ -63,14 +93,11 @@ final class WidgetCapture {
         config.showsCursor = false
         config.ignoreShadowsSingleWindow = true
         guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-        else { return [:] }
-        var result: [String: NSImage] = [:]
-        for (id, rect) in rects {
-            let pixels = CGRect(x: (rect.minX - area.minX) * scale, y: (rect.minY - area.minY) * scale,
-                                width: rect.width * scale, height: rect.height * scale).integral
-            guard let part = image.cropping(to: pixels), !Self.isBlank(part) else { continue }
-            result[id] = NSImage(cgImage: part, size: rect.size)
-        }
-        return result
+        else { return nil }
+        let shot = Crop(image: image, size: area.size)
+        let crops = await Task.detached(priority: .userInitiated) {
+            Self.crops(of: shot.image, area: area, scale: scale, rects: rects)
+        }.value
+        return crops.mapValues { NSImage(cgImage: $0.image, size: $0.size) }
     }
 }

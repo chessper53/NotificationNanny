@@ -1,0 +1,413 @@
+/* Sidebar tabs */
+"Position" = "位置";
+"Exceptions" = "例外";
+"Banner" = "バナー";
+"Presets" = "プリセット";
+"General" = "一般";
+"Import & Export" = "読み込みと書き出し";
+"Diagnostics" = "診断";
+"Help" = "ヘルプ";
+"Disable" = "無効にする";
+"Enable" = "有効にする";
+"Quit" = "終了";
+
+/* Permission / update banners */
+"Accessibility access granted" = "アクセシビリティが許可されています";
+"Accessibility access required" = "アクセシビリティの許可が必要です";
+"In System Settings, open Privacy & Security, then Device Control and Data Access, and turn on NotificationNanny." = "システム設定で「プライバシーとセキュリティ」を開き、「デバイスの制御とデータへのアクセス」で NotificationNanny をオンにしてください。";
+"In System Settings, open Privacy & Security, then \"System & App Protection Override\". Click +, choose NotificationNanny and allow it." = "システム設定で「プライバシーとセキュリティ」を開き、\"System & App Protection Override\" を開きます。+ をクリックし、NotificationNanny を選んで許可してください。";
+"NotificationNanny needs this to reposition and intercept notification banners." = "NotificationNanny が通知バナーを移動したり受け取ったりするために必要です。";
+"Grant Access" = "アクセスを許可";
+"Update Now" = "今すぐアップデート";
+"View Release" = "リリースを表示";
+"Relaunch" = "再起動";
+"Updating via Homebrew…" = "Homebrew でアップデート中…";
+"Relaunch to apply changes" = "変更を適用するには再起動してください";
+"Update failed" = "アップデートに失敗しました";
+"v%@ is available" = "v%@ が利用可能です";
+"Updated to v%@" = "v%@ にアップデートしました";
+"v%@ available. Click to update." = "v%@ が利用可能です。クリックしてアップデート。";
+
+/* Shared controls */
+"Horizontal" = "横";
+"Vertical" = "縦";
+"Fine-tune" = "微調整";
+"Reset" = "リセット";
+"Cancel" = "キャンセル";
+"Clear" = "消去";
+"Save" = "保存";
+"Send" = "送信";
+"Send Test Notification" = "テスト通知を送信";
+"Test Notification" = "テスト通知";
+"Thank you for using NotificationNanny!" = "NotificationNanny をご利用いただきありがとうございます!";
+
+/* Position tab */
+"Choose where banners appear. Drag the banner on the preview. It matches your real screen exactly." = "バナーを表示する場所を選びます。プレビュー上のバナーをドラッグしてください。プレビューは実際の画面と同じです。";
+"Default Position" = "デフォルトの位置";
+"Auto" = "自動";
+"Top Left" = "左上";
+"Top Center" = "中央上";
+"Top Right" = "右上";
+"Middle Left" = "左中央";
+"Middle Center" = "中央";
+"Middle Right" = "右中央";
+"Bottom Left" = "左下";
+"Bottom Center" = "中央下";
+"Bottom Right" = "右下";
+
+/* Banner tab */
+"Default Scale" = "デフォルトの拡大率";
+"Background Color" = "背景色";
+"Custom" = "カスタム";
+"Pick any custom color" = "好きな色を選択";
+"Tint active. Custom renderer on" = "色付けが有効です。カスタム表示がオンです";
+"No tint" = "色付けなし";
+"Text Color" = "文字の色";
+"Custom text color active. Custom renderer on" = "カスタムの文字色が有効です。カスタム表示がオンです";
+"Default. Follows system appearance" = "デフォルト。システムの外観に合わせます";
+"Animation" = "アニメーション";
+"Replay" = "もう一度再生";
+"System-style slide-in. Other animations activate the custom renderer." = "システムと同じスライドイン。ほかのアニメーションではカスタム表示が有効になります。";
+"Custom animation active. Replaces the system banner." = "カスタムアニメーションが有効です。システムのバナーの代わりに表示されます。";
+"Per-app overrides" = "アプリごとの設定";
+"Using default" = "デフォルトを使用中";
+"Customize" = "カスタマイズ";
+"Animation for this group" = "このグループのアニメーション";
+"Color" = "色";
+"Test" = "テスト";
+"px" = "px";
+"Blur Text" = "テキストをぼかす";
+"Always blur" = "常にぼかす";
+"Never blur" = "ぼかさない";
+"Red" = "レッド";
+"Orange" = "オレンジ";
+"Yellow" = "イエロー";
+"Green" = "グリーン";
+"Teal" = "ティール";
+"Blue" = "ブルー";
+"Purple" = "パープル";
+"Pink" = "ピンク";
+"White" = "ホワイト";
+"Black" = "ブラック";
+"Fade" = "フェード";
+"Scale animation" = "スケール";
+"Bounce" = "バウンド";
+"Drop" = "ドロップ";
+"Slide" = "スライド";
+"Rise" = "上昇";
+"Swing" = "スイング";
+
+
+/* Exception groups */
+"Create groups of apps and give each group its own rules: position, screen, banner type, and scale. Apps not in any group use the defaults." = "アプリのグループを作り、グループごとに位置、画面、バナーの種類、拡大率を設定できます。どのグループにも入っていないアプリはデフォルトを使います。";
+"No exceptions yet." = "例外はまだありません。";
+"Name" = "名前";
+"Create" = "作成";
+"Screen:" = "画面:";
+"Default" = "デフォルト";
+"Assigned Apps" = "割り当てたアプリ";
+"No apps seen yet. Receive a notification from any app and it will appear here." = "まだアプリがありません。いずれかのアプリから通知が届くと、ここに表示されます。";
+"Filter" = "絞り込む";
+"No apps match your filter." = "フィルタに一致するアプリはありません。";
+"in “%@”" = "「%@」に所属";
+"Assigning this app here will move it out of this group." = "ここに割り当てると、このアプリはこのグループから外れます。";
+
+/* Presets tab */
+"Save and switch between named configurations. Presets capture your full setup including per-app rules." = "名前を付けた設定を保存して切り替えられます。プリセットにはアプリごとのルールを含むすべての設定が保存されます。";
+"No presets yet." = "プリセットはまだありません。";
+"5 preset limit reached" = "プリセットは5個までです";
+"Done" = "完了";
+"Replace your current exception groups?" = "現在の例外グループを置き換えますか?";
+"Apply Preset" = "プリセットを適用";
+"Applied!" = "適用しました!";
+"“%@” was saved with a different set of exception groups. Applying it replaces your current groups, and this can't be undone." = "「%@」は別の例外グループの構成で保存されています。適用すると現在のグループが置き換えられ、元に戻せません。";
+
+/* General tab */
+"App-wide settings for startup, timing, and notification behaviour. These apply globally and are not affected by presets or per-app rules." = "起動、タイミング、通知の動作に関するアプリ全体の設定です。すべてに適用され、プリセットやアプリごとのルールの影響を受けません。";
+"Language" = "言語";
+
+/* Appearance */
+"Appearance" = "外観";
+"Settings window" = "設定ウインドウ";
+"System" = "システム";
+"Light" = "ライト";
+"Dark" = "ダーク";
+
+"App Language" = "アプリの言語";
+"System Default" = "システムのデフォルト";
+"Restart NotificationNanny to apply the new language." = "新しい言語を適用するには NotificationNanny を再起動してください。";
+"Startup" = "起動";
+"Launch at login" = "ログイン時に起動";
+"Hide menu bar icon" = "メニューバーのアイコンを隠す";
+"Hide the menu bar icon?" = "メニューバーのアイコンを隠しますか?";
+"Hide" = "隠す";
+"NotificationNanny keeps running and keeps moving your banners. To open Settings again, launch NotificationNanny from your Applications folder." = "NotificationNanny は実行を続け、バナーの移動も続けます。設定をもう一度開くには、アプリケーションフォルダから NotificationNanny を起動してください。";
+"Timing" = "タイミング";
+"Auto-dismiss" = "自動で閉じる";
+"s" = "秒";
+"Pausing" = "一時停止";
+"Pause while screen sharing" = "画面共有中は一時停止";
+"Blur banner text (privacy)" = "バナーの文字をぼかす(プライバシー)";
+"Placement & safety" = "配置と安全";
+"Send to the screen with the cursor" = "ポインタのある画面に表示";
+"Don't move Notification Center" = "通知センターは移動しない";
+"When on, Notification Center opens on the screen whose clock you click. When off, it always moves to the screen your banners go to, and on a smaller screen than the one it opened on, its bottom is cut off." = "オンにすると、通知センターはクリックした時計のある画面で開きます。オフにすると、常にバナーと同じ画面に移動し、開いた画面より小さい画面では下部が切れて表示されます。";
+"Don't move desktop widgets" = "デスクトップのウィジェットは移動しない";
+"Hold banners while display is asleep" = "ディスプレイのスリープ中はバナーを保留";
+"Reset All Settings" = "すべての設定をリセット";
+"Reset all settings?" = "すべての設定をリセットしますか?";
+"This will clear all positions, exceptions, presets and restore defaults. This cannot be undone." = "すべての位置、例外、プリセットが消去され、デフォルトに戻ります。この操作は取り消せません。";
+
+/* Backup controls */
+"Export your settings to a file or import a previously saved backup. Everything is included: positions, scale, per-app rules, presets, and general toggles." = "設定をファイルに書き出したり、以前に保存したバックアップを読み込んだりできます。位置、拡大率、アプリごとのルール、プリセット、一般の設定がすべて含まれます。";
+"Export Settings…" = "設定を書き出す…";
+"Save a backup to a JSON file" = "バックアップを JSON ファイルに保存";
+"Import Settings…" = "設定を読み込む…";
+"Restore from a previously exported file" = "以前に書き出したファイルから復元";
+"Replace all settings?" = "すべての設定を置き換えますか?";
+"Import" = "読み込む";
+"This will overwrite all current positions, exceptions, presets and general settings. This cannot be undone." = "現在の位置、例外、プリセット、一般の設定がすべて上書きされます。この操作は取り消せません。";
+
+/* Help tab */
+"Need help or have an idea?" = "お困りですか? アイデアがありますか?";
+"Report a bug" = "バグを報告";
+"Diagnostics attached · full log copied to clipboard" = "診断を添付済み · ログ全体をクリップボードにコピーしました";
+"Auto-attaches diagnostics & logs" = "診断とログを自動で添付";
+"Request a feature" = "機能をリクエスト";
+"Got an idea for an improvement" = "改善のアイデアを送る";
+"View all issues" = "すべての Issue を表示";
+"Browse open and completed issues" = "未解決と完了済みの Issue を見る";
+"Source code" = "ソースコード";
+"NotificationNanny is open source" = "NotificationNanny はオープンソースです";
+"Star it on GitHub" = "GitHub でスターを付ける";
+"A star helps others find NotificationNanny" = "スターがあると、ほかの人が NotificationNanny を見つけやすくなります";
+"Diagnostics and activity logs now live in the **Diagnostics** tab. Handy if you want to inspect them before filing a report." = "診断とアクティビティログは **診断** タブに移りました。報告する前に内容を確認したいときに便利です。";
+"I work full time, nevertheless I read every issue and try to respond to everyone." = "フルタイムで働いていますが、すべての Issue を読み、全員に返信するよう心がけています。";
+"Diagnostics are only attached when you file a report. Nothing is collected or transmitted otherwise." = "診断が添付されるのは報告するときだけです。それ以外に収集や送信されるものはありません。";
+
+/* Diagnostics tab */
+"Copies your settings, system info, and recent activity. Paste it into your bug report." = "設定、システム情報、最近のアクティビティをコピーします。バグ報告に貼り付けてください。";
+"Copied to clipboard" = "クリップボードにコピーしました";
+"Copy Diagnostics" = "診断をコピー";
+"Developer" = "開発者";
+"Apply a report" = "レポートを適用";
+"Paste a diagnostics report to take over its settings (position, behavior toggles, auto-dismiss, scale) for local reproduction." = "診断レポートを貼り付けると、その設定(位置、動作の切り替え、自動で閉じる、拡大率)を取り込んで、手元で再現できます。";
+"Paste" = "貼り付け";
+"Apply Settings" = "設定を適用";
+"Activity log" = "アクティビティログ";
+"Save…" = "保存…";
+"Filter messages…" = "メッセージを絞り込む…";
+"All tags" = "すべてのタグ";
+"No entries yet. Trigger a notification to start logging." = "まだ記録はありません。通知を送ると記録が始まります。";
+"No entries match the current filter." = "現在の絞り込みに一致する記録はありません。";
+"Edge-case tools" = "特殊なケース用のツール";
+"Dump AX tree" = "AX ツリーをダンプ";
+"Logs the live Notification Center window tree for any banners on screen." = "画面上のバナーについて、通知センターの現在のウインドウツリーを記録します。";
+"Dump" = "ダンプ";
+"Back-to-back burst" = "連続送信";
+"Fires several notifications in rapid succession to reproduce the rapid-message race." = "通知を立て続けに送り、メッセージが短時間に重なる問題を再現します。";
+"Edge-case notifications" = "特殊なケースの通知";
+"Send a tricky notification through the real path to test extraction, wrapping, and unicode. Renders custom only when custom mode is active for the sender." = "扱いにくい通知を実際の経路で送り、読み取り、折り返し、Unicode をテストします。送信元でカスタムモードが有効なときだけカスタム表示になります。";
+
+/* Menu bar quick actions */
+"Resume (paused until %@)" = "再開(%@ まで一時停止中)";
+"15 minutes" = "15分";
+"30 minutes" = "30分";
+"1 hour" = "1時間";
+"Pause for…" = "一時停止…";
+"Settings…" = "設定…";
+"Quit NotificationNanny" = "NotificationNanny を終了";
+
+/* Banner tab: order of a custom banner pile */
+"Stacking" = "重ね順";
+"Newest on top" = "新しいものを上に";
+"Newest at the bottom" = "新しいものを下に";
+"Order of notifications that are up together. Custom banner only: macOS stacks its own banner newest on top." = "同時に表示される通知の順番です。カスタムバナーのみ。macOS 自身のバナーは新しいものが上に重なります。";
+
+/* Custom Notification Center */
+"Notifications" = "通知";
+"No notifications" = "通知はありません";
+"All" = "すべて";
+"Clear All" = "すべて消去";
+"Show less" = "表示を減らす";
+"Notification Center doesn't share its times, so NotificationNanny notes when each banner appears. Notifications that came in while it wasn't running have no time." = "通知センターは時刻を提供しないため、NotificationNanny が各バナーの表示時刻を記録します。NotificationNanny が動いていない間に届いた通知には時刻がありません。";
+"NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "時計をクリックしたとき、通知センターのパネルの代わりに NotificationNanny 独自のリストを表示できます。通知は通知センターに残ります。これは同じ通知の別の表示で、ここでの操作はすべて通知センターに反映されます。";
+"Notification Center" = "通知センター";
+"Use NotificationNanny's Notification Center" = "NotificationNanny の通知センターを使用";
+"Automatically remove notifications older than the 25 newest" = "最新の25件より古い通知を自動的に削除";
+"List" = "リスト";
+"App filter above your notifications" = "通知の上にアプリのフィルタを表示";
+"A row of apps above the list; click one to see only its notifications." = "リストの上にアプリが並びます。クリックすると、そのアプリの通知だけを表示します。";
+"Widgets" = "ウィジェット";
+"Widgets are drawn by their own apps, so NotificationNanny can only show them as live pictures of the real ones. That needs Screen Recording. Leave this off and widgets are simply left out." = "ウィジェットはそれぞれのアプリが描画するため、NotificationNanny は本物のウィジェットのライブ画像としてしか表示できません。それには画面収録が必要です。オフのままにすると、ウィジェットは表示されません。";
+"Show widgets" = "ウィジェットを表示";
+"Screen Recording is allowed" = "画面収録が許可されています";
+"Screen Recording isn't allowed yet" = "画面収録はまだ許可されていません";
+"Allow NotificationNanny in System Settings. If you just did, quit and reopen NotificationNanny: macOS only applies it after a restart." = "システム設定で NotificationNanny を許可してください。許可したばかりの場合は、NotificationNanny を終了してもう一度開いてください。macOS は再起動後にのみ反映します。";
+"Open System Settings" = "システム設定を開く";
+"Look" = "見た目";
+"Rows look like your banners: their colour, text colour and privacy blur come from the Banner tab and your exceptions." = "各行はバナーと同じ見た目になります。色、文字の色、プライバシー用のぼかしは「バナー」タブと例外の設定に従います。";
+"Size" = "サイズ";
+"Side" = "表示側";
+"Right" = "右";
+"Left" = "左";
+"Opens on" = "表示する画面";
+"Where you click the clock" = "時計をクリックした画面";
+"Where your banners go" = "バナーと同じ画面";
+"Extras" = "追加機能";
+"More" = "その他";
+"Open Notification Center" = "通知センターを開く";
+"As macOS: on the right, on the screen whose clock you click." = "macOS と同じ。時計をクリックした画面の右側に表示します。";
+"The side of the screen, and which screen it opens on." = "画面のどちら側に、どの画面で表示するかを選びます。";
+"As macOS: in from the edge of the screen." = "macOS と同じ。画面の端から入ってきます。";
+"How it comes in when you click the clock, and goes when it closes." = "時計をクリックしたときの出かたと、閉じるときの消えかたです。";
+"Adds a row of app buttons above your notifications, to show one app at a time. macOS's Notification Center doesn't have this, so it starts off." = "通知の上にアプリのボタンを並べ、1つのアプリずつ表示できるようにします。macOS の通知センターにはない機能なので、最初はオフです。";
+"Same as banners" = "バナーと同じ";
+"As macOS. Drag it anywhere on the preview." = "macOS と同じ。プレビュー上の好きな場所にドラッグできます。";
+"Drag it anywhere on the preview." = "プレビュー上の好きな場所にドラッグできます。";
+"Same as your banners, and per app where your exception groups set one." = "バナーと同じです。例外グループで設定したアプリはその設定に従います。";
+"No tint: the system's look." = "色付けなし。システムの見た目です。";
+"One tint for every row." = "すべての行に同じ色を付けます。";
+"Same as your banners." = "バナーと同じです。";
+"Custom text color active." = "カスタムの文字色が有効です。";
+"Center" = "中央";
+"Disconnected display" = "接続されていないディスプレイ";
+"All apps" = "すべてのアプリ";
+"Same as All apps" = "「すべてのアプリ」と同じ";
+"Scale" = "拡大率";
+"New exception group" = "新規例外グループ";
+"Delete exception group" = "例外グループを削除";
+"This exception group's own place, on the screen picked above. Default is the screen All apps use." = "上で選んだ画面での、この例外グループ独自の位置です。デフォルトは「すべてのアプリ」が使う画面です。";
+"Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most." = "例外グループのアプリは、「すべてのアプリ」の代わりに以下の設定と、「位置」タブでのグループ独自の位置を使います。1つのアプリが入れる例外グループは1つまでです。";
+"No apps in this exception group yet. Add them on the Banner tab." = "この例外グループにはまだアプリがありません。「バナー」タブで追加してください。";
+"Strength" = "強さ";
+"Want different settings for some apps? Make an exception group of them, and pick what's different." = "一部のアプリだけ設定を変えたいときは、そのアプリで例外グループを作り、変えたい項目を選んでください。";
+"Every app outside an exception group shows its banners here." = "例外グループに入っていないアプリのバナーはすべてここに表示されます。";
+
+/* Sounds tab */
+"Sounds" = "サウンド";
+"New sound group" = "新規サウンドグループ";
+"Delete sound group" = "サウンドグループを削除";
+"Want some apps to sound different? Make a sound group of them, and pick its sound." = "一部のアプリだけサウンドを変えたいときは、そのアプリでサウンドグループを作り、サウンドを選んでください。";
+"macOS sounds" = "macOS のサウンド";
+"macOS still plays each app's own sound, and nothing outside it can hold that back. To hear only the sound picked here, open System Settings › Notifications, click the app under Application Notifications, and turn off \"Play sound for notification\"." = "macOS は引き続き各アプリ自身のサウンドを再生し、外部からそれを止めることはできません。ここで選んだサウンドだけを鳴らすには、システム設定 › 通知を開き、「アプリケーションの通知」でアプリをクリックして、「通知のサウンドを再生」をオフにしてください。";
+"Open Notification Settings" = "通知設定を開く";
+"Notifications from these apps play the sound below. An app is in one sound group at most." = "これらのアプリの通知では、以下のサウンドが再生されます。1つのアプリが入れるサウンドグループは1つまでです。";
+"Sound" = "サウンド";
+"Play" = "再生";
+"Choose File…" = "ファイルを選択…";
+"Plays when a banner from one of these apps appears. Sounds you add to the Sounds folder in your Library show up here too." = "これらのアプリのバナーが表示されたときに再生されます。ライブラリの Sounds フォルダに追加したサウンドもここに表示されます。";
+"Volume" = "音量";
+"Relative to your Mac's volume." = "Mac の音量に対する割合です。";
+"Default. Every app plays its own sound, as macOS does." = "デフォルト。macOS と同じく、各アプリが自身のサウンドを再生します。";
+"Every app outside a sound group plays this when its banner appears." = "サウンドグループに入っていないアプリは、バナーが表示されるとこのサウンドを再生します。";
+"Same as All apps." = "「すべてのアプリ」と同じです。";
+"Default. These apps play their own sound, as macOS does." = "デフォルト。macOS と同じく、これらのアプリは自身のサウンドを再生します。";
+"Each app's own sound, as macOS plays it" = "macOS と同じく、各アプリ自身のサウンド";
+"Pick a sound for all apps" = "すべてのアプリのサウンドを選択";
+"Pick a sound for this sound group" = "このサウンドグループのサウンドを選択";
+"Import failed" = "読み込みに失敗しました";
+"Export failed" = "書き出しに失敗しました";
+"This file isn't a NotificationNanny backup." = "このファイルは NotificationNanny のバックアップではありません。";
+"This backup was made by a newer version of NotificationNanny. Update NotificationNanny, then import it again." = "このバックアップは新しいバージョンの NotificationNanny で作成されました。NotificationNanny をアップデートしてから、もう一度読み込んでください。";
+"This backup has values NotificationNanny doesn't allow, so nothing was imported." = "このバックアップには NotificationNanny で使えない値が含まれているため、何も読み込まれませんでした。";
+"This file couldn't be read." = "このファイルを読み込めませんでした。";
+"The backup couldn't be saved." = "バックアップを保存できませんでした。";
+"OK" = "OK";
+
+/* Native panel opening protection */
+"Hide the native panel completely" = "標準のパネルを完全に隠す";
+"Turn this on if the native Notification Center briefly flashes before yours appears. NotificationNanny then covers that spot with a picture of your screen while it opens, which needs Screen Recording." = "NotificationNanny の通知センターが表示される前に標準の通知センターが一瞬見える場合は、オンにしてください。開く間、NotificationNanny がその部分を画面の画像で覆います。これには画面収録が必要です。";
+"Allow Screen Recording" = "画面収録を許可";
+
+/* Permissions tab */
+"Permissions" = "アクセス権";
+"What NotificationNanny may use on this Mac, and what for. It asks only when a feature you turn on needs it." = "NotificationNanny がこの Mac で何を何のために使えるかを示します。オンにした機能が必要とするときだけ許可を求めます。";
+"Accessibility" = "アクセシビリティ";
+"Device Control and Data Access" = "デバイスの制御とデータへのアクセス";
+"Screen Recording" = "画面収録";
+"Login item" = "ログイン項目";
+"Allowed" = "許可済み";
+"Not allowed" = "許可されていません";
+"Not needed with your settings" = "現在の設定では不要";
+"Not asked yet" = "まだ確認していません";
+"On" = "オン";
+"Off" = "オフ";
+"Reads the banners Notification Center shows and moves them. Without it, NotificationNanny can't do anything." = "通知センターが表示するバナーを読み取って移動します。これがないと NotificationNanny は何もできません。";
+"Only for NotificationNanny's Notification Center: to show widgets, and to cover the native panel while it opens. The pictures stay in memory and are never saved." = "NotificationNanny の通知センターでのみ使います。ウィジェットの表示と、開く間に標準のパネルを覆うためです。画像はメモリ上にのみ置かれ、保存されることはありません。";
+"Never asked for: Full Disk Access, Photos, Contacts, Calendars, Camera, Microphone or Location." = "求めることのないアクセス: フルディスクアクセス、写真、連絡先、カレンダー、カメラ、マイク、位置情報。";
+"Basic functionality" = "基本機能";
+"Without this, NotificationNanny can't read, move or restyle any banner." = "これがないと、NotificationNanny はバナーの読み取りも、移動も、見た目の変更もできません。";
+"Only for certain features" = "特定の機能でのみ使用";
+"macOS asks only when you turn on the feature that uses it. Everything else works without them." = "macOS が確認するのは、それを使う機能をオンにしたときだけです。それ以外はこれらがなくても動作します。";
+"For:" = "用途:";
+"See all permissions" = "すべてのアクセス権を表示";
+"Remove Access" = "アクセスを取り消す";
+"Ask Now" = "今すぐ確認";
+"Remove this permission?" = "このアクセス権を取り消しますか?";
+"NotificationNanny stops moving and restyling banners until you allow it again." = "もう一度許可するまで、NotificationNanny はバナーの移動と見た目の変更を停止します。";
+"Allowing it again takes a few steps in System Settings." = "もう一度許可するには、システム設定でいくつかの手順が必要です。";
+"Widgets and the cover over the native panel stop working. macOS may apply it only after NotificationNanny restarts." = "ウィジェットと、標準のパネルを覆う機能が動作しなくなります。macOS では NotificationNanny の再起動後に反映される場合があります。";
+"Couldn't remove it. Turn it off in System Settings instead." = "取り消せませんでした。代わりにシステム設定でオフにしてください。";
+"Only for Send Test Notification. Without it, test notifications come from Script Editor. macOS lets only System Settings turn them off." = "「テスト通知を送信」でのみ使います。これがないと、テスト通知はスクリプトエディタから届きます。macOS ではシステム設定でのみオフにできます。";
+"Opens NotificationNanny when you log in. macOS lists it under Login Items." = "ログイン時に NotificationNanny を開きます。macOS では「ログイン項目」に表示されます。";
+
+/* Self check */
+"NotificationNanny check" = "NotificationNanny のチェック";
+"macOS was updated. This checks that your banners still work." = "macOS がアップデートされました。バナーが引き続き動作するかを確認しています。";
+"This checks that your banners still work." = "バナーが引き続き動作するかを確認しています。";
+"NotificationNanny may not work on macOS %@" = "NotificationNanny が macOS %@ で動作しない可能性があります";
+"Run Check Again" = "もう一度チェック";
+"Report a Bug…" = "バグを報告…";
+"Checking…" = "チェック中…";
+"Self check" = "セルフチェック";
+"Run Self Check" = "セルフチェックを実行";
+"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update." = "テスト通知を1件送信し、NotificationNanny がそれを検出して読み取り、所定の位置に配置できるかを確認します。macOS のアップデート後には自動でも実行されます。";
+"Not run yet" = "まだ実行されていません";
+"Passed on macOS %@" = "macOS %@ で合格";
+"Failed on macOS %@" = "macOS %@ で失敗";
+"Inconclusive on macOS %@" = "macOS %@ では判定できませんでした";
+"NotificationNanny saw, read and placed the test banner." = "NotificationNanny はテストバナーを検出し、読み取り、配置しました。";
+"NotificationNanny didn't find the test banner. If a Focus is on, turn it off and run the check again." = "NotificationNanny はテストバナーを見つけられませんでした。集中モードがオンの場合は、オフにしてからもう一度チェックしてください。";
+"NotificationNanny found the test banner but couldn't read it." = "NotificationNanny はテストバナーを見つけましたが、読み取れませんでした。";
+"NotificationNanny read the test banner but couldn't show its own banner for it." = "NotificationNanny はテストバナーを読み取りましたが、独自のバナーを表示できませんでした。";
+"NotificationNanny read the test banner but couldn't move it to its place." = "NotificationNanny はテストバナーを読み取りましたが、所定の位置に移動できませんでした。";
+"The test banner didn't appear. Notifications may be off for NotificationNanny." = "テストバナーが表示されませんでした。NotificationNanny の通知がオフになっている可能性があります。";
+"Notification Center was open during the check. Close it and run the check again." = "チェック中に通知センターが開いていました。閉じてからもう一度チェックしてください。";
+"Turn NotificationNanny on to run the check." = "チェックを実行するには NotificationNanny をオンにしてください。";
+"Resume NotificationNanny to run the check." = "チェックを実行するには NotificationNanny を再開してください。";
+"Allow Accessibility to run the check." = "チェックを実行するにはアクセシビリティへのアクセスを許可してください。";
+"Unlock the screen to run the check." = "チェックを実行するには画面のロックを解除してください。";
+"The test banner didn't appear, perhaps because a Focus is on. The check runs once more later." = "テストバナーが表示されませんでした。集中モードがオンになっている可能性があります。後でもう一度だけチェックします。";
+"NotificationNanny was paused for screen sharing during the check. Run the check again after sharing." = "チェック中は画面共有のため NotificationNanny が一時停止していました。画面共有が終わってからもう一度チェックしてください。";
+"NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny は通知を送信できないため、自動チェックをスキップしました。それでも確認するにはセルフチェックを実行してください。";
+"Stop sharing your screen to run the check." = "チェックを実行するには画面共有を停止してください。";
+"(check %@)" = "（チェック %@）";
+"NotificationNanny can't see your banners right now" = "NotificationNanny は現在バナーを認識できません";
+"Notification Center isn't showing its banners to Accessibility. Restarting your Mac or changing displays usually fixes this." = "通知センターがバナーをアクセシビリティに公開していません。通常は Mac を再起動するか、ディスプレイ構成を変更すると解決します。";
+
+/* Keyword rules */
+"Keywords" = "キーワード";
+"Add words, separated by commas" = "単語を追加（コンマ区切り）";
+"Add" = "追加";
+"Remove keyword" = "キーワードを削除";
+"Matches notifications whose title or text contains any of these words. Leave empty to match every notification from the apps above." = "タイトルまたは本文にこれらの単語のいずれかを含む通知が対象です。空のままにすると、上のアプリのすべての通知が対象になります。";
+"No apps picked, so these words match notifications from every app." = "アプリが選ばれていないため、これらの単語はすべてのアプリの通知が対象です。";
+"Hide banners" = "バナーを隠す";
+"Matching notifications don't show a banner. They still go to Notification Center." = "対象の通知はバナーを表示しません。通知センターには届きます。";
+"Matches notifications by keywords" = "キーワードで通知を絞り込みます";
+"Hides its banners" = "バナーを隠します";
+
+/* Update dot and what's new */
+"Update to %@…" = "%@ にアップデート…";
+"What's new in NotificationNanny" = "NotificationNannyの新機能";
+"Version %@" = "バージョン %@";
+"Continue" = "続ける";
+"All release notes" = "すべてのリリースノート";
+"Enjoying NotificationNanny?" = "NotificationNanny を気に入っていただけましたか？";
+"A star on GitHub helps others find it." = "GitHub でスターを付けると、ほかの人が見つけやすくなります。";
+"Star on GitHub" = "GitHub でスターを付ける";
+"Close" = "閉じる";
+"Exception groups can match words in a notification." = "例外グループで、通知内の単語に一致させられるようになりました。";
+"Banners from different groups keep their own spots." = "異なるグループのバナーが、それぞれの位置を保つようになりました。";
+"A check after macOS updates tells you if something broke." = "macOS のアップデート後にチェックが行われ、問題があればお知らせします。";
