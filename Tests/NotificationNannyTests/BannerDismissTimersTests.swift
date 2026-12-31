@@ -113,4 +113,11 @@ struct BannerDismissTimersTests {
 
         #expect(clock.live == 1)
     }
+
+    /// Closed banners folded into a stack, or in a host being recreated, must stay closed.
+    @Test func missingBanners_areForgottenOnlyWhenEveryBannerIsListed() {
+        #expect(NotificationRepositioner.listsEveryBanner(count: 3, hasCollapsedStack: false))
+        #expect(!NotificationRepositioner.listsEveryBanner(count: 1, hasCollapsedStack: true))
+        #expect(!NotificationRepositioner.listsEveryBanner(count: 0, hasCollapsedStack: false))
+    }
 }

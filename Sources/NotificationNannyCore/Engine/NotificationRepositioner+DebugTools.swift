@@ -85,6 +85,9 @@ extension NotificationRepositioner {
         if let host = fallbackHost {
             logger.log("── banner window found by hit testing (not in AXWindows) ──", tag: "Debug")
             dumpAXElement(host, depth: 0)
+        } else if let host = rememberedHost, !windows.contains(where: { CFEqual($0, host) }) {
+            logger.log("── remembered banner window (not in AXWindows, likely on another desktop) ──", tag: "Debug")
+            dumpAXElement(host, depth: 0)
         }
         for (i, w) in windows.enumerated() {
             let banner = findBannerElement(in: w) != nil

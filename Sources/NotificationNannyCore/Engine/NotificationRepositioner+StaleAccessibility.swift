@@ -52,16 +52,24 @@ extension NotificationRepositioner {
         return value as? [AXUIElement]
     }
 
-    /// The listed windows plus a host found by hit testing, which is dropped once the list
-    /// shows a host again or it stops being a Notification Center window.
+    /// The listed windows plus the banner window when the list leaves it out: the one listed
+    /// before, while it still answers, or else one found by hit testing. The hit tested one is
+    /// dropped once the list shows a host again or it stops being a Notification Center window.
     func withFallbackHost(_ listed: [AXUIElement]) -> [AXUIElement] {
-        guard let host = fallbackHost else { return listed }
         let roles = listed.map { (role: $0.stringAttribute(kAXRoleAttribute as String),
                                   subrole: $0.stringAttribute(kAXSubroleAttribute as String)) }
         if NCAccessibilityHealth.listHasWindow(roles: roles).systemDialog {
+            rememberedHost = zip(listed, roles).first { $0.1.role == "AXWindow" && $0.1.subrole == "AXSystemDialog" }?.0
+            noteRememberedHostUse(false)
             dropFallbackHost(reason: "AXWindows lists the banner window again")
             return listed
         }
+        if let host = answeringRememberedHost() {
+            noteRememberedHostUse(true)
+            let windows = zip(listed, roles).filter { $0.1.role == "AXWindow" }.map(\.0)
+            return windows.contains { CFEqual($0, host) } ? windows : windows + [host]
+        }
+        guard let host = fallbackHost else { return listed }
         let node = LiveAccessibilityNode(element: host)
         guard node.pid == ncPid, node.role == "AXWindow" else {
             dropFallbackHost(reason: "the banner window found by hit testing is gone")
@@ -72,9 +80,40 @@ extension NotificationRepositioner {
         return windows.contains { CFEqual($0, host) } ? windows : windows + [host]
     }
 
-    /// Windows a sweep handles.
-    func sweepNCWindows() -> [AXUIElement]? {
+    /// Notification Center's windows as the engine handles them; every read goes through here so
+    /// none misses a banner window AXWindows leaves out.
+    func ncWindows() -> [AXUIElement]? {
         listedNCWindows().map(withFallbackHost)
+    }
+
+    /// The remembered banner window while it is still Notification Center's; forgotten otherwise.
+    func answeringRememberedHost() -> AXUIElement? {
+        guard let host = rememberedHost, fakeStaleAccessibility == nil else { return nil }
+        let node = LiveAccessibilityNode(element: host)
+        guard node.pid == ncPid, node.role == "AXWindow", node.subrole == "AXSystemDialog" else {
+            rememberedHost = nil
+            noteRememberedHostUse(false)
+            return nil
+        }
+        return host
+    }
+
+    /// Learns the banner window from an event when no list has shown it yet, as after a launch on
+    /// another desktop.
+    func rememberHost(from element: AXUIElement) {
+        guard rememberedHost == nil, ncPid > 0 else { return }
+        let found = NCAccessibilityHealth.hostWindow(above: LiveAccessibilityNode(element: element), ncPid: ncPid)
+        if let found {
+            rememberedHost = found.element
+            logger.log("Learned Notification Center's banner window from a layout change", tag: "AX")
+        }
+    }
+
+    private func noteRememberedHostUse(_ using: Bool) {
+        guard using != readsRememberedHost else { return }
+        readsRememberedHost = using
+        logger.log(using ? "AXWindows leaves out the banner window, likely on another desktop; reading it directly"
+                         : "AXWindows lists the banner window again", tag: "AX")
     }
 
     /// Ends an episode when a sweep placed a banner from a window the list itself returned.
@@ -119,6 +158,8 @@ extension NotificationRepositioner {
         let role = element.stringAttribute(kAXRoleAttribute as String)
         let subrole = element.stringAttribute(kAXSubroleAttribute as String)
         guard NCAccessibilityHealth.isPlaceholder(role: role, subrole: subrole) else { return false }
+        // Sweeps already read the remembered banner window; nothing to recover.
+        if answeringRememberedHost() != nil { return false }
         let hostOnScreen = ncHostOnScreen()
         let listed = listedNCWindows() ?? []
         let summary = NCAccessibilityHealth.listHasWindow(roles: listed.map {

@@ -32,4 +32,18 @@ struct NCPanelOffsetTests {
         let o = NCPanelOptions(side: .left, xOffset: -50)
         #expect(CustomNCPanelController.xOffset(o, on: other) == 0)
     }
+
+    /// The default slide leaves through the panel's own edge, all the way off screen.
+    @Test func edgeSlide_travelsPastTheEdge() {
+        var o = NCPanelOptions()
+        #expect(CustomNCPanelController.slidesAtEdge(o))
+        #expect(CustomNCPanelController.edgeTravel(o) >= CustomNCPanelController.width(o))
+        o.side = .left
+        #expect(CustomNCPanelController.edgeTravel(o) <= -CustomNCPanelController.width(o))
+        o.side = .center
+        #expect(!CustomNCPanelController.slidesAtEdge(o))
+        o.side = .right
+        o.animation = .fade
+        #expect(!CustomNCPanelController.slidesAtEdge(o))
+    }
 }

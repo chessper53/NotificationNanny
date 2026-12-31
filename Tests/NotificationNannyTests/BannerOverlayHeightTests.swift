@@ -21,7 +21,11 @@ struct BannerOverlayHeightTests {
 
     @Test func nativeHeightNearTheContent_isKept() {
         #expect(NotificationRepositioner.overlayHeight(reading: 96, contentHeight: 90) == 96)
-        #expect(NotificationRepositioner.overlayHeight(reading: 80, contentHeight: 90) == 80)
+    }
+
+    @Test func nativeHeightBelowTheContent_growsToTheContent() {
+        #expect(NotificationRepositioner.overlayHeight(reading: 80, contentHeight: 90) == 90)
+        #expect(NotificationRepositioner.overlayHeight(reading: 0, contentHeight: 90) == 90)
     }
 
     @Test func nativeHeightFarBeyondTheContent_fallsBackToTheContent() {

@@ -124,6 +124,8 @@ final class CustomNCPanelController {
             else { return }
             takeover.showMenu(for: row, withAppActions: true, at: point, trailing: false)
         }
+        // The edge slide animates this layer; see slideAtEdge.
+        host.wantsLayer = true
         window.contentView = host
         if ProcessInfo.processInfo.environment["NN_TIMING"] == "1" {
             NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak window] event in
@@ -142,7 +144,11 @@ final class CustomNCPanelController {
         window.contentView?.layoutSubtreeIfNeeded()
         layout()
         window.alphaValue = 1
+        let slides = Self.slidesAtEdge(options)
+        if slides { slideAtEdge(entering: true) }
         window.orderFrontRegardless()
+        // Commit the slide now, before the opening read keeps this thread busy.
+        if slides { CATransaction.flush() }
         if ProcessInfo.processInfo.environment["NN_TIMING"] == "1" {
             FileHandle.standardError.write(Data("[panel window] shown uptime \(ProcessInfo.processInfo.systemUptime)\n".utf8))
         }
@@ -159,10 +165,50 @@ final class CustomNCPanelController {
         let generation = visibilityGeneration
         guard window.isVisible else { return }
         presentation.shown = false
+        if Self.slidesAtEdge(options) { slideAtEdge(entering: false) }
         DispatchQueue.main.asyncAfter(deadline: .now() + outro + 0.05) { [weak self] in
             guard let self, self.visibilityGeneration == generation, !self.presentation.shown else { return }
             self.window.orderOut(nil)
+            self.window.contentView?.layer?.removeAnimation(forKey: Self.edgeSlideKey)
         }
+    }
+
+    private static let edgeSlideKey = "edgeSlide"
+
+    /// The default animation at a screen edge moves the whole panel past that edge, as the system's
+    /// does. Core Animation runs it in the window server, so the opening read on the main thread
+    /// can't make it stutter.
+    static func slidesAtEdge(_ o: NCPanelOptions) -> Bool { o.animation == .default && o.side != .center }
+
+    /// How far the panel travels to be off screen: its width and the gap to the edge.
+    static func edgeTravel(_ o: NCPanelOptions) -> CGFloat {
+        (width(o) + rightInset) * (o.side == .left ? -1 : 1)
+    }
+
+    private func slideAtEdge(entering: Bool) {
+        guard let layer = window.contentView?.layer else { return }
+        let keyPath = "transform.translation.x"
+        let away = Self.edgeTravel(options)
+        // A reversal starts from where the unfinished slide has got to.
+        let midway = layer.animation(forKey: Self.edgeSlideKey) == nil
+            ? nil : layer.presentation()?.value(forKeyPath: keyPath) as? CGFloat
+        let slide: CABasicAnimation
+        if entering {
+            let spring = CASpringAnimation(perceptualDuration: 0.45, bounce: 0.15)
+            spring.duration = spring.settlingDuration
+            slide = spring
+        } else {
+            slide = CABasicAnimation()
+            slide.duration = 0.3
+            slide.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        }
+        slide.keyPath = keyPath
+        slide.fromValue = midway ?? (entering ? away : 0)
+        slide.toValue = entering ? 0 : away
+        // Leaving, it stays past the edge until the window is ordered out.
+        slide.isRemovedOnCompletion = entering
+        slide.fillMode = .both
+        layer.add(slide, forKey: Self.edgeSlideKey)
     }
 
     var maxHeight: CGFloat {
@@ -313,7 +359,8 @@ struct CustomNCPanelView: View {
         let height = max(listHeight, min(menuBottom, maxHeight), 1)
         return ZStack(alignment: .topLeading) {
             list(o)
-                .modifier(PanelMotion(shown: presentation.shown, animation: o.animation, side: o.side))
+                .modifier(PanelMotion(shown: presentation.shown || CustomNCPanelController.slidesAtEdge(o),
+                                      animation: o.animation, side: o.side))
             if let menu = takeover.menu {
                 menuLayer(menu, width: width, height: height)
             }
@@ -470,7 +517,10 @@ private struct PanelMotion: ViewModifier {
     let side: NCPanelSide
 
     func body(content: Content) -> some View {
-        let t = shown ? BannerAnimation.Transform() : animation.hidden
+        var t = shown ? BannerAnimation.Transform() : animation.hidden
+        // A banner fades as its window goes; the panel's window just goes, so fade here instead of
+        // freezing partway and vanishing.
+        if !shown { t.opacity = 0 }
         // Mirror motion at the left edge; centered panels enter from above with a fade.
         var x = t.x, y = t.y, opacity = t.opacity
         switch side {

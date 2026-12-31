@@ -970,6 +970,7 @@ enum SystemStrings {
     private static let bundle = Bundle(path: "/System/Library/CoreServices/NotificationCenter.app")
     static let options = bundle?.localizedString(forKey: "Options", value: "Options", table: "Localizable") ?? "Options"
     static let showLess = bundle?.localizedString(forKey: "Show less", value: "Show less", table: "Localizable") ?? "Show less"
+    static let clearAll = bundle?.localizedString(forKey: "Clear All", value: "Clear All", table: "Localizable") ?? "Clear All"
     /// The chevron's names on a real banner, which VoiceOver reads there.
     static let showDetails = bundle?.localizedString(forKey: "Show Details", value: "Show Details", table: "Localizable") ?? "Show Details"
     static let hideDetails = bundle?.localizedString(forKey: "Hide Details", value: "Hide Details", table: "Localizable") ?? "Hide Details"
@@ -1121,9 +1122,11 @@ final class CustomBannerManager {
         active[key] = entry
     }
 
+    /// Starts the overlay's exit before anything waits on Notification Center.
     private func dismissFromUser(key: CFHashCode) {
-        active[key]?.onUnderlyingDismiss?()
+        let closeUnderlying = active[key]?.onUnderlyingDismiss
         dismiss(key: key)
+        closeUnderlying?()
     }
 
     /// Expire only the overlay; closing the notification would also remove it from Notification

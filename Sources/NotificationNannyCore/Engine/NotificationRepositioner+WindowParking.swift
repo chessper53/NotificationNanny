@@ -6,10 +6,7 @@ extension NotificationRepositioner {
     /// visible.
     package func prepareForQuit() {
         panelTakeover.releaseForQuit()
-        guard let ncApp else { return }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return }
+        guard let windows = ncWindows() else { return }
         let screens = Self.axScreenFrames
         for window in windows where !isProtectedWidget(window) {
             guard let p = window.point(), let size = window.size(),

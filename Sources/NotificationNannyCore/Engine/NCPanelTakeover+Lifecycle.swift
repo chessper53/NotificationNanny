@@ -37,6 +37,15 @@ extension NCPanelTakeover {
         router.otherWindows = { [weak self] in
             NSApp.windows.filter { $0.isVisible && $0.level == .normal && $0 !== self?.panel.window }
         }
+        // Closing sends no event, and the watchdog would leave ours up for up to a quarter second.
+        router.pressedElsewhere = { [weak self] in
+            for delay in [0.06, 0.14] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    guard let self, self.isActive else { return }
+                    self.evaluate(trigger: "press elsewhere")
+                }
+            }
+        }
         guard router.start(for: panel.window) else {
             // Without the router the first click on our panel would close the real one.
             logger.log("Custom Notification Center needs an event tap, which macOS refused — showing the real one",

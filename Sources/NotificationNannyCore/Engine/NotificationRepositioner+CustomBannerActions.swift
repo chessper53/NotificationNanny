@@ -39,10 +39,7 @@ extension NotificationRepositioner {
     }
 
     private func bannerElement(id: String) -> AXUIElement? {
-        guard let ncApp else { return nil }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return nil }
+        guard let windows = ncWindows() else { return nil }
         for window in windows {
             if let found = resolver.findBannerElements(in: window).first(where: { $0.identifier == id }) { return found }
         }

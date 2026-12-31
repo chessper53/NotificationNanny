@@ -61,6 +61,7 @@ extension NotificationRepositioner {
         for slot in customPiles.removeValue(forKey: windowKey) ?? [] {
             customBannerManager.dismiss(key: overlayKey(slot.id))
         }
+        pileClearButtons.removeAll(owner: windowKey)
     }
 
     private static let bannerSettleTime: Double = 0.5
@@ -83,12 +84,13 @@ extension NotificationRepositioner {
 
     /// Follow the native banner's height unless it is taller than anything the overlay can draw.
     /// Edge banners can report AX heights several times their content, up to the full screen, which
-    /// would render as mostly empty tint.
+    /// would render as mostly empty tint. It never goes below the content: macOS can show a long
+    /// title on fewer lines than the overlay needs, and the text would run into the next banner.
     static func overlayHeight(reading: CGFloat, contentHeight: CGFloat?) -> CGFloat {
         guard let contentHeight, contentHeight > 0 else {
             return reading > 0 && reading <= maxBannerHeight ? reading : bannerSize.height
         }
-        return reading > 0 && reading <= contentHeight + overlayHeightSlack ? reading : contentHeight
+        return reading <= contentHeight + overlayHeightSlack ? max(reading, contentHeight) : contentHeight
     }
 
     private func overlayContentHeight(for id: String, content: BannerContent, width: CGFloat) -> CGFloat {
@@ -219,6 +221,7 @@ extension NotificationRepositioner {
         }, uniquingKeysWith: { a, _ in a })
         var next: [PileSlot] = []
         var arrivals: [(id: String, item: Item, topLeft: CGPoint, size: CGSize)] = []
+        var clearButtons: [PileClearButtons.Request] = []
         for (anchor, order) in piles {
             let sizes = order.map(size(of:))
             let pile = CGSize(width: sizes.map(\.width).max() ?? 0,
@@ -256,8 +259,17 @@ extension NotificationRepositioner {
                 }
                 next.append(PileSlot(id: id, size: size, exit: exit(item), leavingUntil: nil, anchor: anchor))
             }
+            let clearing = order.compactMap { id in live[id].map { (id: id, element: $0.element) } }
+            if clearing.count >= 2 {
+                let pileScale = order.compactMap { live[$0] }.map(scale).max() ?? 1
+                clearButtons.append(.init(
+                    key: "\(anchor.screen.displayID) \(placement.position.rawValue) \(placement.xOffset) \(placement.yOffset)",
+                    pile: CGRect(origin: origin, size: pile), position: placement.position, scale: pileScale,
+                    onClear: { [weak self] in self?.clearCustomPile(clearing) }))
+            }
         }
         customPiles[windowKey] = next
+        pileClearButtons.sync(owner: windowKey, clearButtons)
 
         // Delay only arrivals whose slots are still occupied by gliding overlays.
         var waitUntil: Double = 0
@@ -323,7 +335,7 @@ extension NotificationRepositioner {
             autoDismissSeconds: settings.autoDismissSeconds,
             animation: animation,
             onOpen: { [weak self] in self?.handleBannerTap(appName: tapName, bannerElement: element) },
-            onUnderlyingDismiss: { [weak self] in self?.closeBanner(id: id, reason: "Custom banner dismissed") },
+            onUnderlyingDismiss: { [weak self] in self?.closeCustomBanner(id: id, element: element) },
             onExpire: { [weak self] in self?.expireBanner(id: id) },
             onAction: { [weak self] name in self?.performBannerAction(name, id: id) },
             onDetails: { [weak self] in self?.toggleBannerDetails(id: id) },

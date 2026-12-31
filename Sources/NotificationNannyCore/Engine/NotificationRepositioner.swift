@@ -267,13 +267,13 @@ package final class NotificationRepositioner: ObservableObject {
         nativePiles.removeAll()
         followTimer?.cancel()
         followTimer = nil
-        closedBannerIDs.removeAll()
-        expiredBannerIDs.removeAll()
+        // Closed and expired banners stay remembered: after a wake macOS can list them again.
         unreadableBannerSweeps.removeAll()
         loggedSkippedKeys.removeAll()
         resolver.invalidateAll()
         iconCache.invalidateAll()
         customBannerManager.dismissAll()
+        pileClearButtons.removeAll()
         logger.log("Observer stopped", tag: "AX")
     }
 
@@ -327,6 +327,7 @@ package final class NotificationRepositioner: ObservableObject {
             resolver.invalidateAll()
             axLog.debug("handleAXEvent: layoutChanged — scheduling sweep")
             if fakeStaleAccessibility != nil { fakeUnreadableArrival() }
+            rememberHost(from: element)
             trackLayoutChange()
             return
         }
@@ -532,7 +533,7 @@ package final class NotificationRepositioner: ObservableObject {
             log.debug("repositionVisibleWindows: ncApp is nil, skipping")
             return false
         }
-        guard let windows = sweepNCWindows() else {
+        guard let windows = ncWindows() else {
             log.debug("repositionVisibleWindows: failed to get windows from ncApp")
             return false
         }
@@ -545,11 +546,14 @@ package final class NotificationRepositioner: ObservableObject {
             || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty || !bannerTexts.isEmpty || !hiddenBannerIDs.isEmpty {
             let refs = windows.flatMap { banners(in: $0) }
             let present = Set(refs.compactMap(\.id))
-            dismissTimers.prune(keeping: present)
-            closedBannerIDs.formIntersection(present)
-            expiredBannerIDs.formIntersection(present)
+            let collapsed = refs.contains(where: \.isCollapsedStack)
+            if Self.listsEveryBanner(count: refs.count, hasCollapsedStack: collapsed) {
+                dismissTimers.prune(keeping: present)
+                closedBannerIDs.formIntersection(present)
+                expiredBannerIDs.formIntersection(present)
+            }
             // Keep hidden stack members' first seen times so expansion cannot reorder the pile.
-            if !refs.contains(where: \.isCollapsedStack) {
+            if !collapsed {
                 bannerFirstSeen = bannerFirstSeen.filter { present.contains($0.key) }
                 bannerAppNames = bannerAppNames.filter { present.contains($0.key) }
                 bannerTexts = bannerTexts.filter { present.contains($0.key) }
@@ -668,10 +672,15 @@ package final class NotificationRepositioner: ObservableObject {
     package private(set) lazy var selfCheck: SelfCheckController = makeSelfCheckController()
 
     let customBannerManager = CustomBannerManager()
+    let pileClearButtons = PileClearButtons()
 
     var ncHealth = NCAccessibilityHealth()
     /// Notification Center's banner window found by hit testing while AXWindows omits it.
     var fallbackHost: AXUIElement?
+    /// The banner window as AXWindows last listed it. Parked off screen it stays on the desktop it
+    /// was parked on, and AXWindows lists only the current desktop's windows.
+    var rememberedHost: AXUIElement?
+    var readsRememberedHost = false
     var fakeStaleAccessibility: StaleAccessibilityFake?
 
     var isDisplaySleeping = false
