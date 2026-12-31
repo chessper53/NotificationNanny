@@ -61,6 +61,7 @@ extension NotificationRepositioner {
         for slot in customPiles.removeValue(forKey: windowKey) ?? [] {
             customBannerManager.dismiss(key: overlayKey(slot.id))
         }
+        pileClearButtons.removeAll(owner: windowKey)
     }
 
     private static let bannerSettleTime: Double = 0.5
@@ -220,6 +221,7 @@ extension NotificationRepositioner {
         }, uniquingKeysWith: { a, _ in a })
         var next: [PileSlot] = []
         var arrivals: [(id: String, item: Item, topLeft: CGPoint, size: CGSize)] = []
+        var clearButtons: [PileClearButtons.Request] = []
         for (anchor, order) in piles {
             let sizes = order.map(size(of:))
             let pile = CGSize(width: sizes.map(\.width).max() ?? 0,
@@ -257,8 +259,17 @@ extension NotificationRepositioner {
                 }
                 next.append(PileSlot(id: id, size: size, exit: exit(item), leavingUntil: nil, anchor: anchor))
             }
+            let clearing = order.compactMap { id in live[id].map { (id: id, element: $0.element) } }
+            if clearing.count >= 2 {
+                let pileScale = order.compactMap { live[$0] }.map(scale).max() ?? 1
+                clearButtons.append(.init(
+                    key: "\(anchor.screen.displayID) \(placement.position.rawValue) \(placement.xOffset) \(placement.yOffset)",
+                    pile: CGRect(origin: origin, size: pile), position: placement.position, scale: pileScale,
+                    onClear: { [weak self] in self?.clearCustomPile(clearing) }))
+            }
         }
         customPiles[windowKey] = next
+        pileClearButtons.sync(owner: windowKey, clearButtons)
 
         // Delay only arrivals whose slots are still occupied by gliding overlays.
         var waitUntil: Double = 0

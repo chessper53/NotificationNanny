@@ -96,4 +96,18 @@ struct BannerPileGeometryTests {
                           width: screen.frame.width, height: screen.frame.height)
         #expect(full.contains(NotificationPosition.axVisibleFrame(of: screen)))
     }
+
+    // MARK: Clear All
+
+    /// The pill sits on the side away from the pile's screen edge, lined up with the pile.
+    @Test func clearAll_sitsOnThePilesOpenSide() {
+        let pile = CGRect(x: 1000, y: 40, width: 344, height: 200)
+        let size = CGSize(width: 80, height: 24)
+        let below = PileClearButtons.origin(of: size, beside: pile, position: .topRight, gap: 8)
+        #expect(below == CGPoint(x: 1264, y: 248))
+        let above = PileClearButtons.origin(of: size, beside: pile, position: .bottomLeft, gap: 8)
+        #expect(above == CGPoint(x: 1000, y: 8))
+        let centered = PileClearButtons.origin(of: size, beside: pile, position: .middleCenter, gap: 8)
+        #expect(centered == CGPoint(x: 1132, y: 248))
+    }
 }

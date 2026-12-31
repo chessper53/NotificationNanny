@@ -273,6 +273,7 @@ package final class NotificationRepositioner: ObservableObject {
         resolver.invalidateAll()
         iconCache.invalidateAll()
         customBannerManager.dismissAll()
+        pileClearButtons.removeAll()
         logger.log("Observer stopped", tag: "AX")
     }
 
@@ -671,6 +672,7 @@ package final class NotificationRepositioner: ObservableObject {
     package private(set) lazy var selfCheck: SelfCheckController = makeSelfCheckController()
 
     let customBannerManager = CustomBannerManager()
+    let pileClearButtons = PileClearButtons()
 
     var ncHealth = NCAccessibilityHealth()
     /// Notification Center's banner window found by hit testing while AXWindows omits it.

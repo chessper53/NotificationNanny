@@ -52,6 +52,18 @@ extension NotificationRepositioner {
     func closeCustomBanner(id: String, element: AXUIElement) {
         closedBannerIDs.insert(id)
         repositionVisibleWindows()
+        closeInBackground(id: id, element: element, reason: "Custom banner dismissed")
+    }
+
+    /// Clear All on a custom pile: every banner in it leaves at once and is closed for good.
+    func clearCustomPile(_ banners: [(id: String, element: AXUIElement)]) {
+        logger.log("Clear All on a pile of \(banners.count) custom banners", tag: "Banner")
+        for banner in banners { closedBannerIDs.insert(banner.id) }
+        repositionVisibleWindows()
+        for banner in banners { closeInBackground(id: banner.id, element: banner.element, reason: "Cleared") }
+    }
+
+    private func closeInBackground(id: String, element: AXUIElement, reason: String) {
         nonisolated(unsafe) let banner = element
         Self.bannerActionQueue.async {
             let closed = banner.performCustomAction(namedAnyOf: NCActionNames.close)
@@ -60,9 +72,9 @@ extension NotificationRepositioner {
                 guard let self else { return }
                 // A host macOS recreated has new elements; look the banner up by ID instead.
                 if closed {
-                    self.logger.log("Custom banner dismissed — closed the banner", tag: "Banner")
+                    self.logger.log("\(reason) — closed the banner", tag: "Banner")
                 } else {
-                    self.closeBanner(id: id, reason: "Custom banner dismissed")
+                    self.closeBanner(id: id, reason: reason)
                 }
             }
         }
