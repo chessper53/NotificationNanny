@@ -8,8 +8,10 @@ DOMAIN=com.notificationnanny.app
 LAB=build/notify-lab
 APP=build/NotificationNanny.app
 POSITION=bottomRight X=0 Y=0 AUTO=0 CUSTOM=0 SCALE=1 WATCH_SECS=10 KEEP=0 OSLOG=0 NEWEST_BOTTOM=0 DISPLAY_N=0 NC_FOLLOW=0
+SELF_CHECK=0
 POSTS=()
 LAB_GROUPS=()
+KEYWORD_GROUPS=()
 while [[ $# -gt 0 ]]; do
     case $1 in
         --position) POSITION=$2; shift 2 ;;
@@ -26,6 +28,8 @@ while [[ $# -gt 0 ]]; do
         --display) DISPLAY_N=$2; shift 2 ;;
         --nc-follow) NC_FOLLOW=1; shift ;;
         --group) LAB_GROUPS+=("$2"); shift 2 ;;
+        --keyword-group) KEYWORD_GROUPS+=("$2"); shift 2 ;;
+        --self-check) SELF_CHECK=1; shift ;;
         *) POSTS+=("$1"); shift ;;
     esac
 done
@@ -36,7 +40,8 @@ BACKUP=$LAB/defaults-backup.plist
 # Include lastBinaryMtime, which the app writes on launch.
 KEYS=(placementsByDisplayID targetDisplayID targetDisplayUUID autoDismissSeconds redactBannerContent bannerScale
       hasBannerColor bannerAnimation followActiveScreen holdWhileAsleep pauseWhileStreaming
-      lastBinaryMtime newestBannerAtBottom appGroups avoidNCPanel)
+      lastBinaryMtime newestBannerAtBottom appGroups avoidNCPanel
+      selfCheckLastOS selfCheckLastResult selfCheckPending selfCheckMissRetried selfCheckRearmed)
 NN_MATCH="\.app/Contents/MacOS/NotificationNanny"
 NN_PID=""
 quit_nn() {
@@ -129,11 +134,25 @@ for spec in ${LAB_GROUPS[@]+"${LAB_GROUPS[@]}"}; do
     GROUPS_JSON+="{\"id\":\"$(uuidgen)\",\"name\":\"Lab $app\",\"appNames\":[\"Lab $app\"],"
     GROUPS_JSON+="\"placement\":{\"position\":\"$pos\",\"xOffset\":0,\"yOffset\":0},\"targetDisplayID\":0${mode:+,\"bannerMode\":\"$mode\"}}"
 done
+# Keyword groups match every app; a third field of hide turns on Hide banners.
+for spec in ${KEYWORD_GROUPS[@]+"${KEYWORD_GROUPS[@]}"}; do
+    IFS=: read -r word pos hide <<< "$spec"
+    [[ $GROUPS_JSON == "[" ]] || GROUPS_JSON+=","
+    GROUPS_JSON+="{\"id\":\"$(uuidgen)\",\"name\":\"Lab $word\",\"appNames\":[],\"keywords\":[\"$word\"],"
+    GROUPS_JSON+="\"placement\":{\"position\":\"$pos\",\"xOffset\":0,\"yOffset\":0},\"targetDisplayID\":0"
+    GROUPS_JSON+="${hide:+,\"hidesBanners\":true}}"
+done
 GROUPS_JSON+="]"
 defaults write "$DOMAIN" appGroups -data "$(printf '%s' "$GROUPS_JSON" | xxd -p | tr -d '\n')"
 
 echo "==> $POSITION offset ($X,$Y), auto-dismiss ${AUTO}s, $([[ $CUSTOM == 1 ]] && echo "custom, scale ${SCALE}" || echo native)$([[ $NEWEST_BOTTOM == 1 ]] && echo ", newest at the bottom")"
-env NN_LAB=1 NN_LOG_DIR="$PWD/$LAB/logs" NN_LOG_STDERR=1 NN_TIMING=1 "$APP/Contents/MacOS/NotificationNanny" > "$LAB/last-app.log" 2>&1 &
+# The self check only runs outside lab mode, so --self-check drops NN_LAB and marks a check due.
+LAB_ENV=(NN_LAB=1)
+if [[ $SELF_CHECK == 1 ]]; then
+    LAB_ENV=()
+    defaults write "$DOMAIN" selfCheckPending -bool YES
+fi
+env ${LAB_ENV[@]+"${LAB_ENV[@]}"} NN_LOG_DIR="$PWD/$LAB/logs" NN_LOG_STDERR=1 NN_TIMING=1 "$APP/Contents/MacOS/NotificationNanny" > "$LAB/last-app.log" 2>&1 &
 NN_PID=$!
 sleep 3
 
