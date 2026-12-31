@@ -127,8 +127,8 @@ package final class NotificationRepositioner: ObservableObject {
         settings.settingsDidChange
             .throttle(for: .milliseconds(16), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] in
-                guard let self, self.testGroupID != nil, let win = self.testBannerWindow else { return }
-                self.snapWindow(win, stackIndex: 0)
+                guard let self else { return }
+                for bound in self.testWindows.values { self.snapWindow(bound.window, stackIndex: 0) }
             }
             .store(in: &cancellables)
         startObserving()
@@ -313,7 +313,7 @@ package final class NotificationRepositioner: ObservableObject {
             dismissCustomPile(key)
             nativePiles.removeValue(forKey: key)
             loggedSkippedKeys.remove(key)
-            if let bound = testBannerWindow, CFEqual(bound, element) { testBannerWindow = nil }
+            testWindows.removeValue(forKey: key)
             dropFallbackHostIfDestroyed(element)
             stopScaleHammer()
             customBannerManager.dismiss(key: key)
@@ -663,9 +663,10 @@ package final class NotificationRepositioner: ObservableObject {
     var loggedSkippedKeys: Set<CFHashCode> = []
     /// targetOrigin runs many times per sweep; log the host's stack only when it changes.
     var lastLoggedHostBannerCount = 1
-    var testGroupID: UUID?? = nil
-    var testBannerWindow: AXUIElement? = nil
-    var pendingTestTitle: String? = nil
+    var activeTests = ActiveTests()
+    /// Windows bound to a test by its title: on older macOS each banner has a window of its own.
+    var testWindows: [CFHashCode: (window: AXUIElement, title: String)] = [:]
+    var testExpiries: [String: DispatchWorkItem] = [:]
     var testExpiry: DispatchWorkItem?
     /// The self check in progress; see NotificationRepositioner+SelfCheck.
     var selfCheckRun: SelfCheckRun?

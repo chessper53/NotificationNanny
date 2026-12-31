@@ -2,16 +2,18 @@ import AppKit
 @preconcurrency import ApplicationServices
 
 extension NotificationRepositioner {
+    /// The group a window is placed by while it shows a test: bound by the first look at its
+    /// banner, so a later banner sharing the window doesn't change it.
     func effectiveTestGroup(for window: AXUIElement) -> UUID?? {
-        guard let pending = testGroupID else { return nil }
-        if let bound = testBannerWindow {
-            return CFEqual(bound, window) ? pending : nil
+        guard !activeTests.isEmpty else { return nil }
+        let key = CFHash(window)
+        if let bound = testWindows[key] {
+            if let test = activeTests.test(titled: bound.title) { return .some(test.group) }
+            testWindows.removeValue(forKey: key)
         }
-        if let title = pendingTestTitle, bannerDescription(of: window)?.contains(title) == true {
-            testBannerWindow = window
-            return pending
-        }
-        return nil
+        guard let test = activeTests.test(matching: bannerDescription(of: window)) else { return nil }
+        testWindows[key] = (window, test.title)
+        return .some(test.group)
     }
 
     private func bannerDescription(of window: AXUIElement) -> String? {
@@ -23,39 +25,33 @@ extension NotificationRepositioner {
     }
 
     func sendTestNotification(groupID: UUID?) {
-        guard testGroupID == nil else { return }
-        testGroupID = .some(groupID)
-        testBannerWindow = nil
         let groupLabel = groupID.map { "group \($0.uuidString.prefix(8))" } ?? "default"
         logger.log("Test notification sent — \(groupLabel), observing=\(isObserving)", tag: "Test")
-        pendingTestTitle = TestNotification.send()
-        expireTest(after: 5)
+        let title = TestNotification.send()
+        activeTests.add(title: title, group: groupID)
+        expireTest(title, after: 5)
     }
 
     /// Treats the banner whose text contains `title` as a test of the All apps settings for
-    /// `seconds`, or until `expireTest` or `endTest` when nil. Returns false while another test
-    /// is still running.
+    /// `seconds`, or until `endTest` when nil. Returns false while other tests are up, so a check
+    /// watches its banner alone.
     func beginTest(title: String, for seconds: Double?) -> Bool {
-        guard testGroupID == nil else { return false }
-        testGroupID = .some(nil)
-        testBannerWindow = nil
-        pendingTestTitle = title
-        if let seconds { expireTest(after: seconds) }
+        guard activeTests.isEmpty else { return false }
+        activeTests.add(title: title, group: nil)
+        if let seconds { expireTest(title, after: seconds) }
         return true
     }
 
-    func endTest() {
-        testExpiry?.cancel()
-        testExpiry = nil
-        testGroupID = nil
-        testBannerWindow = nil
-        pendingTestTitle = nil
+    func endTest(_ title: String) {
+        testExpiries.removeValue(forKey: title)?.cancel()
+        activeTests.remove(title: title)
+        testWindows = testWindows.filter { $0.value.title != title }
     }
 
-    func expireTest(after seconds: Double) {
-        testExpiry?.cancel()
-        let item = DispatchWorkItem { [weak self] in self?.endTest() }
-        testExpiry = item
+    func expireTest(_ title: String, after seconds: Double) {
+        testExpiries[title]?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.endTest(title) }
+        testExpiries[title] = item
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
     }
 

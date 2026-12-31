@@ -31,7 +31,7 @@ extension NotificationRepositioner {
         banners(in: window).compactMap { ref -> UUID?? in
             guard let id = ref.id, !closedBannerIDs.contains(id), !expiredBannerIDs.contains(id),
                   !isHiddenByGroup(ref, in: window) else { return nil }
-            if isTestBanner(ref.element), let test = testGroupID { return .some(test) }
+            if let test = test(of: ref.element) { return .some(test.group) }
             return .some(groupID(ofBanner: ref.element, id: id, appName: appName(ofBanner: id, ref.element)))
         }
     }
@@ -155,7 +155,7 @@ extension NotificationRepositioner {
             guard let id = ref.id, !closedBannerIDs.contains(id), !expiredBannerIDs.contains(id),
                   !isHiddenByGroup(ref, in: window) else { return nil }
             let el = ref.element
-            let isTest = isTestBanner(el)
+            let test = test(of: el)
             let name = appName(ofBanner: id, el)
             let shown = customBannerManager.content(key: overlayKey(id))
             let content = shown == nil || interactingBanners.contains(id)
@@ -164,7 +164,8 @@ extension NotificationRepositioner {
             size.width = overlayWidth(for: id, reading: size.width, now: now)
             let measured = (content ?? shown).map { overlayContentHeight(for: id, content: $0, width: size.width) }
             size.height = Self.overlayHeight(reading: size.height, contentHeight: measured)
-            let testGroup = isTest ? testGroupID : nil
+            var testGroup: UUID?? = nil
+            if let test { testGroup = .some(test.group) }
             return Item(id: id, element: el, name: name, testGroup: testGroup,
                         group: testGroup ?? groupID(ofBanner: el, id: id, appName: name),
                         size: size, content: content)
@@ -194,7 +195,9 @@ extension NotificationRepositioner {
         let leaving = arriving ? [] : Set(slots.values.filter { ($0.leavingUntil ?? 0) > now }.map(\.id))
         for item in items where bannerFirstSeen[item.id] == nil { bannerFirstSeen[item.id] = now }
         let arranged = PileOrder.arrange(items.map(\.id), firstSeen: bannerFirstSeen,
-                                         newestAtBottom: settings.newestBannerAtBottom)
+                                         newestAtBottom: settings.newestBannerAtBottom,
+                                         app: Dictionary(items.compactMap { item in item.name.map { (item.id, $0) } },
+                                                         uniquingKeysWith: { a, _ in a }))
 
         // Every banner here is an overlay, native looking ones included, so each can go to its own
         // group's spot.
@@ -262,10 +265,15 @@ extension NotificationRepositioner {
             let clearing = order.compactMap { id in live[id].map { (id: id, element: $0.element) } }
             if clearing.count >= 2 {
                 let pileScale = order.compactMap { live[$0] }.map(scale).max() ?? 1
+                let key = "\(anchor.screen.displayID) \(placement.position.rawValue) \(placement.xOffset) \(placement.yOffset)"
                 clearButtons.append(.init(
-                    key: "\(anchor.screen.displayID) \(placement.position.rawValue) \(placement.xOffset) \(placement.yOffset)",
-                    pile: CGRect(origin: origin, size: pile), position: placement.position, scale: pileScale,
-                    onClear: { [weak self] in self?.clearCustomPile(clearing) }))
+                    key: key, pile: CGRect(origin: origin, size: pile),
+                    screen: NotificationPosition.axVisibleFrame(of: anchor.screen),
+                    position: placement.position, scale: pileScale,
+                    onClear: { [weak self] in
+                        self?.pileClearButtons.remove(owner: windowKey, key: key)
+                        self?.clearCustomPile(clearing)
+                    }))
             }
         }
         customPiles[windowKey] = next

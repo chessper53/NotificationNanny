@@ -10,6 +10,8 @@ final class PileClearButtons {
         let key: String
         /// The pile's visible banners, top left in Accessibility coordinates.
         let pile: CGRect
+        /// The pile's screen without menu bar and Dock, in the same coordinates.
+        let screen: CGRect
         let position: NotificationPosition
         let scale: CGFloat
         let onClear: () -> Void
@@ -33,6 +35,9 @@ final class PileClearButtons {
         for request in requests { show(prefix + request.key, request) }
     }
 
+    /// Hides the pill of one pile at once, before the engine catches up.
+    func remove(owner: CFHashCode, key: String) { remove("\(owner)/\(key)") }
+
     func removeAll(owner: CFHashCode) {
         let prefix = "\(owner)/"
         for key in shown.keys where key.hasPrefix(prefix) { remove(key) }
@@ -43,18 +48,26 @@ final class PileClearButtons {
     }
 
     /// Top left of the pill in Accessibility coordinates: below a pile anchored to the top or
-    /// middle, above one anchored to the bottom, lined up with the pile's own edge.
-    static func origin(of size: CGSize, beside pile: CGRect, position: NotificationPosition, gap: CGFloat) -> CGPoint {
+    /// middle, above one anchored to the bottom, lined up with the pile's own edge. A pile too tall
+    /// for that side gets it on the other, and the pill always stays on the screen.
+    static func origin(of size: CGSize, beside pile: CGRect, position: NotificationPosition,
+                       gap: CGFloat, within screen: CGRect) -> CGPoint {
         let x: CGFloat
         switch position {
         case .topRight, .middleRight, .bottomRight:    x = pile.maxX - size.width
         case .topCenter, .middleCenter, .bottomCenter: x = pile.midX - size.width / 2
         case .topLeft, .middleLeft, .bottomLeft:       x = pile.minX
         }
+        let above = pile.minY - gap - size.height
+        let below = pile.maxY + gap
+        let fitsAbove = above >= screen.minY
+        let fitsBelow = below + size.height <= screen.maxY
+        let y: CGFloat
         switch position {
-        case .bottomLeft, .bottomCenter, .bottomRight: return CGPoint(x: x, y: pile.minY - gap - size.height)
-        default:                                       return CGPoint(x: x, y: pile.maxY + gap)
+        case .bottomLeft, .bottomCenter, .bottomRight: y = fitsAbove || !fitsBelow ? above : below
+        default:                                       y = fitsBelow || !fitsAbove ? below : above
         }
+        return NotificationPosition.clamp(CGPoint(x: x, y: y), size: size, into: screen)
     }
 
     private func show(_ key: String, _ request: Request) {
@@ -80,7 +93,7 @@ final class PileClearButtons {
         }
         let size = entry.host.fittingSize
         let origin = Self.origin(of: size, beside: request.pile, position: request.position,
-                                 gap: Self.gap * request.scale)
+                                 gap: Self.gap * request.scale, within: request.screen)
         let frame = CustomBannerManager.axRect(axOrigin: origin, size: size)
         if entry.panel.isVisible {
             // Follow the pile's glide rather than jump ahead of it.

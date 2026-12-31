@@ -51,15 +51,21 @@ extension NotificationRepositioner {
     /// main thread so a slow Notification Center cannot hold the pile up.
     func closeCustomBanner(id: String, element: AXUIElement) {
         closedBannerIDs.insert(id)
-        repositionVisibleWindows()
+        // The sweep reads every banner; let the overlay's exit start first.
+        DispatchQueue.main.async { [weak self] in self?.repositionVisibleWindows() }
         closeInBackground(id: id, element: element, reason: "Custom banner dismissed")
     }
 
     /// Clear All on a custom pile: every banner in it leaves at once and is closed for good.
     func clearCustomPile(_ banners: [(id: String, element: AXUIElement)]) {
         logger.log("Clear All on a pile of \(banners.count) custom banners", tag: "Banner")
-        for banner in banners { closedBannerIDs.insert(banner.id) }
-        repositionVisibleWindows()
+        // Every overlay starts leaving now; the sweep that closes the pile reads every banner, so it
+        // waits for the next turn instead of holding the exits up.
+        for banner in banners {
+            closedBannerIDs.insert(banner.id)
+            customBannerManager.dismiss(key: overlayKey(banner.id))
+        }
+        DispatchQueue.main.async { [weak self] in self?.repositionVisibleWindows() }
         for banner in banners { closeInBackground(id: banner.id, element: banner.element, reason: "Cleared") }
     }
 

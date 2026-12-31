@@ -112,7 +112,7 @@ extension NotificationRepositioner {
             case .script: run.bannersAllowed = false
             }
             run.deadline = Date().addingTimeInterval(SelfCheck.timeout)
-            self.expireTest(after: SelfCheck.timeout + 2)
+            self.expireTest(run.marker, after: SelfCheck.timeout + 2)
             self.pollSelfCheck()
         }
     }
@@ -150,7 +150,7 @@ extension NotificationRepositioner {
         // it expires by itself.
         if let id = run.bannerID { _ = closeBanner(id: id, reason: "Self check finished", allowClearAll: false) }
         TestNotification.removeDelivered(identifier: run.identifier)
-        endTest()
+        endTest(run.marker)
         let os = OSRelease.current
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
         run.completion(SelfCheckResult(outcome: outcome, os: os, appVersion: version, date: Date(),

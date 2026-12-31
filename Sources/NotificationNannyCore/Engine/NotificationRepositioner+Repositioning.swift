@@ -39,7 +39,6 @@ extension NotificationRepositioner {
             return
         }
         let testGroupID = effectiveTestGroup(for: window)
-        if testGroupID != nil { testBannerWindow = window }
         let groupID = decisionGroupID(for: window)
 
         let shouldKeepCustom = (settings?.shouldUseCustomBanner(forGroupID: groupID) ?? false)
