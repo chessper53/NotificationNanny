@@ -87,13 +87,15 @@ package enum NotificationPosition: String, CaseIterable, Identifiable, Codable {
     }
 
     /// Place and clamp the whole pile, growing upward at bottom anchors.
-    /// Oversized piles keep their newest banner at the top in view.
+    /// An oversized pile keeps its newest banner in view: its top, or its bottom when the newest is
+    /// at the bottom.
     func axStackOrigin(stackSize: CGSize,
                        screen: NSScreen,
                        xOffset: CGFloat,
-                       yOffset: CGFloat) -> CGPoint {
+                       yOffset: CGFloat,
+                       newestAtBottom: Bool = false) -> CGPoint {
         let placed = axOrigin(forWindowSize: stackSize, screen: screen, xOffset: xOffset, yOffset: yOffset)
-        return Self.clamp(placed, size: stackSize, into: Self.axVisibleFrame(of: screen))
+        return Self.clamp(placed, size: stackSize, into: Self.axVisibleFrame(of: screen), keepingBottom: newestAtBottom)
     }
 
     /// The screen's visible frame (without menu bar and Dock) in Accessibility coordinates.
@@ -106,8 +108,10 @@ package enum NotificationPosition: String, CaseIterable, Identifiable, Codable {
 
     /// Clamp to the frame with minimal movement; oversized rectangles keep their top left edge
     /// visible.
-    static func clamp(_ origin: CGPoint, size: CGSize, into frame: CGRect) -> CGPoint {
-        CGPoint(x: max(min(origin.x, frame.maxX - size.width), frame.minX),
-                y: max(min(origin.y, frame.maxY - size.height), frame.minY))
+    static func clamp(_ origin: CGPoint, size: CGSize, into frame: CGRect, keepingBottom: Bool = false) -> CGPoint {
+        let y = keepingBottom && size.height > frame.height
+            ? frame.maxY - size.height
+            : max(min(origin.y, frame.maxY - size.height), frame.minY)
+        return CGPoint(x: max(min(origin.x, frame.maxX - size.width), frame.minX), y: y)
     }
 }

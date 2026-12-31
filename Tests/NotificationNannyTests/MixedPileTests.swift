@@ -21,4 +21,12 @@ struct MixedPileTests {
     @Test func aHiddenBanner_parksTheHost() {
         #expect(MixedPile.needsOverlays(hidesOne: true, banners: [(false, "topRight")]))
     }
+
+    /// An expired banner still listed beside a live one would show again with the native host.
+    @Test func anExpiredBannerBesideALiveOne_parksTheHost() {
+        #expect(MixedPile.hidesSome(hiddenByGroup: false, retired: 1, live: 1))
+        #expect(!MixedPile.hidesSome(hiddenByGroup: false, retired: 2, live: 0))
+        #expect(!MixedPile.hidesSome(hiddenByGroup: false, retired: 0, live: 3))
+        #expect(MixedPile.hidesSome(hiddenByGroup: true, retired: 0, live: 1))
+    }
 }

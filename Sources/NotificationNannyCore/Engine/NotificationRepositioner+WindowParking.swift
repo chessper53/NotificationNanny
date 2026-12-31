@@ -16,6 +16,35 @@ extension NotificationRepositioner {
         }
     }
 
+    /// Gives banners back to macOS when NotificationNanny stops placing them: on snooze, disable
+    /// or a screen sharing pause. Overlays go, and a parked host that still shows a live banner
+    /// returns to its screen; otherwise those banners stay invisible for the whole pause.
+    func handBannersBack(reason: String) {
+        customBannerManager.dismissAll()
+        pileClearButtons.removeAll()
+        overlayContent.removeAll()
+        customPiles.removeAll()
+        nativePiles.removeAll()
+        guard let windows = ncWindows() else { return }
+        var restored = 0
+        for window in windows where !isProtectedWidget(window) && !dismissedKeys.contains(CFHash(window)) {
+            guard let p = window.point(), let size = window.size(),
+                  let home = Self.homeOrigin(forParked: p, size: size, screens: Self.axScreenFrames) else { continue }
+            let ids = banners(in: window).compactMap(\.id)
+            guard Self.showsLiveBanner(ids: ids, retired: { self.closedBannerIDs.contains($0) || self.expiredBannerIDs.contains($0) })
+            else { continue }
+            setWindowPosition(window, to: home)
+            restored += 1
+        }
+        logger.log("\(reason) — handed banners back to macOS, \(restored) parked window(s) put back", tag: "Banner")
+    }
+
+    /// A host whose banners all expired or were closed stays parked; one without identified
+    /// banners can't be told apart and goes back.
+    static func showsLiveBanner(ids: [String], retired: (String) -> Bool) -> Bool {
+        ids.isEmpty || ids.contains { !retired($0) }
+    }
+
     /// Restore a parked host to the screen at its x position, or the main screen if x is parked
     /// too.
     /// AX coordinates may be negative for visible screens; reject only hosts outside every screen.
@@ -32,8 +61,13 @@ extension NotificationRepositioner {
         return CGPoint(x: screen.minX, y: screen.minY)
     }
 
+    /// Whether a window sits off every screen, as parking leaves it.
+    static func isParked(_ p: CGPoint, size: CGSize) -> Bool {
+        homeOrigin(forParked: p, size: size, screens: axScreenFrames) != nil
+    }
+
     /// Every screen's frame in AX coordinates (top left origin of the main display).
-    private static var axScreenFrames: [CGRect] {
+    static var axScreenFrames: [CGRect] {
         guard let primary = NSScreen.screens.first else { return [] }
         return NSScreen.screens.map { CGRect(x: $0.frame.minX, y: primary.frame.maxY - $0.frame.maxY,
                                              width: $0.frame.width, height: $0.frame.height) }

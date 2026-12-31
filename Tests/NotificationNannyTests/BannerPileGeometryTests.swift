@@ -97,6 +97,21 @@ struct BannerPileGeometryTests {
         #expect(full.contains(NotificationPosition.axVisibleFrame(of: screen)))
     }
 
+    /// Five 180 pt cards and 8 pt gaps in 700 pt: with the newest at the bottom, the bottom stays in
+    /// view, so the newest card isn't pushed below the display.
+    @Test func oversizedPile_keepsItsNewestEndInView() {
+        let frame = CGRect(x: 0, y: 25, width: 1512, height: 700)
+        let pile = CGSize(width: 344, height: 5 * 180 + 4 * 8)
+        let newestTop = NotificationPosition.clamp(CGPoint(x: 1150, y: 25), size: pile, into: frame)
+        #expect(newestTop.y == frame.minY)
+        let newestBottom = NotificationPosition.clamp(CGPoint(x: 1150, y: 25), size: pile, into: frame, keepingBottom: true)
+        #expect(newestBottom.y + pile.height == frame.maxY)
+        // A pile that fits is clamped as before either way.
+        let small = CGSize(width: 344, height: 300)
+        #expect(NotificationPosition.clamp(CGPoint(x: 1150, y: 600), size: small, into: frame, keepingBottom: true).y
+                == frame.maxY - small.height)
+    }
+
     // MARK: Clear All
 
     /// The pill sits on the side away from the pile's screen edge, lined up with the pile.

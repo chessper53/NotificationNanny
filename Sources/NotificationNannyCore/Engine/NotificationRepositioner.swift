@@ -128,7 +128,7 @@ package final class NotificationRepositioner: ObservableObject {
             .throttle(for: .milliseconds(16), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] in
                 guard let self else { return }
-                for bound in self.testWindows.values { self.snapWindow(bound.window, stackIndex: 0) }
+                for bound in self.testWindows.values { self.snapWindow(bound.window, stackOffset: 0) }
             }
             .store(in: &cancellables)
         startObserving()
@@ -211,6 +211,7 @@ package final class NotificationRepositioner: ObservableObject {
         guard paused != wasPausedByEnvironment else { return }
         guard !paused else {
             logger.log("Screen sharing started — leaving banners to macOS", tag: "System")
+            noteActiveState()
             return
         }
         logger.log("Screen sharing ended — taking over banners already up", tag: "System")
@@ -418,17 +419,24 @@ package final class NotificationRepositioner: ObservableObject {
     /// Per frame bursts multiply synchronous AX traffic and stall dragging.
     private func applySettingsChange() {
         panelTakeover.settingsChanged(enabled: customNotificationCenterEnabled)
-        if let settings, !settings.isActive {
-            customBannerManager.dismissAll()
-            overlayContent.removeAll()
-            customPiles.removeAll()
-        }
+        noteActiveState()
         placingFromSettings = true
         repositionVisibleWindows()
         placingFromSettings = false
         settingsSettleDebouncer.schedule(delay: 0.25) { [weak self] in
             self?.repositionVisibleWindows()
         }
+    }
+
+    /// Whether banners were being placed at the last check; see noteActiveState.
+    private var wasPlacing = true
+
+    /// Hands banners back once when placing stops (snooze, disable, a screen sharing pause).
+    func noteActiveState() {
+        let placing = settings?.isActive != false && !isPausedByEnvironment()
+        defer { wasPlacing = placing }
+        guard wasPlacing, !placing else { return }
+        handBannersBack(reason: settings?.isActive == false ? "Paused or disabled" : "Screen sharing started")
     }
 
     /// Settings drags place immediately rather than gliding.
@@ -438,11 +446,7 @@ package final class NotificationRepositioner: ObservableObject {
 
     /// Retry placement while macOS lays out asynchronously; each burst cancels the previous one.
     func burstReposition() {
-        if let settings, !settings.isActive {
-            customBannerManager.dismissAll()
-            overlayContent.removeAll()
-            customPiles.removeAll()
-        }
+        noteActiveState()
         burstWorkItems.forEach { $0.cancel() }
         burstWorkItems.removeAll(keepingCapacity: true)
         repositionVisibleWindows()
@@ -541,9 +545,11 @@ package final class NotificationRepositioner: ObservableObject {
         sweepBanners = [:]
         defer { sweepBanners = nil }
         playSounds(in: windows)
+        let held = isDisplaySleeping ? windows.filter { !banners(in: $0).isEmpty && holdsForSleep($0) } : []
+        if !held.isEmpty { return false }
         if !dismissTimers.armedIDs.isEmpty || !closedBannerIDs.isEmpty || !expiredBannerIDs.isEmpty
             || !unreadableBannerSweeps.isEmpty
-            || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty || !bannerTexts.isEmpty || !hiddenBannerIDs.isEmpty {
+            || !bannerFirstSeen.isEmpty || !stackPresses.isEmpty || !placeholderBanners.isEmpty || !bannerTexts.isEmpty || !hiddenBannerIDs.isEmpty {
             let refs = windows.flatMap { banners(in: $0) }
             let present = Set(refs.compactMap(\.id))
             let collapsed = refs.contains(where: \.isCollapsedStack)
@@ -562,25 +568,31 @@ package final class NotificationRepositioner: ObservableObject {
                 bannerContentHeights = bannerContentHeights.filter { present.contains($0.key) }
             }
             stackPresses = stackPresses.filter { present.contains($0.key) }
+            placeholderBanners.formIntersection(present)
             unreadableBannerSweeps = unreadableBannerSweeps.filter { present.contains($0.key) }
         }
         let baseTargets: [(AXUIElement, RepositionTarget)] = windows.compactMap { w in
-            guard !sweepOverran, let t = targetOrigin(for: w, stackIndex: 0) else { return nil }
+            guard !sweepOverran, let t = targetOrigin(for: w, stackOffset: 0) else { return nil }
             return (w, t)
         }
         log.debug("repositionVisibleWindows: \(baseTargets.count) repositionable target(s)")
         noteSweepTargets(baseTargets)
+        var placedHeights: [CGFloat] = []
+        var placedTargets: [RepositionTarget] = []
         for (i, (window, base)) in baseTargets.enumerated() {
             guard !sweepOverran else { break }
             if allExpired(window) {
                 hideOffscreen(window, atX: base.windowOrigin.x)
                 continue
             }
-            let idx = baseTargets[..<i].filter { sameAnchor($0.1, base) }.count
-            log.debug("repositionVisibleWindows: window[\(i)] stackIndex=\(idx) anchor=\(base.placement.position.rawValue, privacy: .public)")
+            let above = zip(placedTargets, placedHeights).filter { sameAnchor($0.0, base) }.map(\.1)
+            let offset = Self.stackOffset(above: above)
+            placedTargets.append(base)
+            placedHeights.append(base.bannerSize.height)
+            log.debug("repositionVisibleWindows: window[\(i)] stackOffset=\(offset) anchor=\(base.placement.position.rawValue, privacy: .public)")
             // Reuse `base` only for the first window at its anchor; other targets need their stack
             // offset applied.
-            snapWindow(window, stackIndex: idx, precomputed: idx == 0 ? base : nil)
+            snapWindow(window, stackOffset: offset, precomputed: above.isEmpty ? base : nil)
         }
         return !baseTargets.isEmpty
     }
@@ -660,6 +672,9 @@ package final class NotificationRepositioner: ObservableObject {
     var bannerFirstSeen: [String: Double] = [:]
     /// Failed content reads before falling back to a plain overlay.
     var unreadableBannerSweeps: [String: Int] = [:]
+    /// Overlays drawn with the app name alone; their text is read again until it is there.
+    var placeholderBanners: Set<String> = []
+    var unreadableRetry: DispatchWorkItem?
     var loggedSkippedKeys: Set<CFHashCode> = []
     /// targetOrigin runs many times per sweep; log the host's stack only when it changes.
     var lastLoggedHostBannerCount = 1
