@@ -26,6 +26,9 @@ extension Color {
                       dark: NSColor.nannyAmber.withAlphaComponent(opacity))
     }
 
+    /// Behind small amber text and icons, such as a version pill. Amber in both appearances.
+    static let nannyAmberWash = Color(nsColor: NSColor.nannyAmber.withAlphaComponent(0.16))
+
     /// Selected sidebar icons retain an amber accent against the neutral light wash.
     static let nannySelectedIcon = nannyAdaptive(light: .nannyAmberDeep, dark: .white)
 

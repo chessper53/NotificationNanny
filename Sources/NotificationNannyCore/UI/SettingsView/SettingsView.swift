@@ -8,6 +8,7 @@ package struct SettingsView: View {
     @EnvironmentObject var launchAtLogin: LaunchAtLogin
     @ObservedObject private var loc = LocalizationManager.shared
     @ObservedObject private var updates = UpdateAvailability.shared
+    @ObservedObject private var whatsNew = WhatsNewModel.shared
 
     enum NavTab: Hashable { case position, presets, general, permissions, banner, notificationCenter, sounds, help, debug }
 
@@ -139,6 +140,11 @@ package struct SettingsView: View {
 
                 ScrollView {
                     VStack(spacing: 14) {
+                        if let version = whatsNew.version {
+                            WhatsNewCard(version: version, lines: whatsNew.lines) {
+                                withAnimation(.easeInOut(duration: 0.25)) { whatsNew.close() }
+                            }
+                        }
                         switch activeTab {
                         case .position:   PositionTabView(scope: $groupScope)
                         case .banner:     BannerTabView(scope: $groupScope)

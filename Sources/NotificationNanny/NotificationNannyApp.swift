@@ -67,6 +67,7 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
         if Bundle.main.bundleIdentifier != nil, env["NN_E2E_DIRECTORY"] == nil, env["NN_LAB"] != "1" {
             repositioner.startSelfCheckAfterLaunch()
         }
+        WhatsNewModel.shared.noteLaunch()
         setupStatusItem()
         observePermission()
         updates.startSchedule()

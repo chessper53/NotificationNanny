@@ -396,5 +396,14 @@
 "Matches notifications by keywords" = "Matches notifications by keywords";
 "Hides its banners" = "Hides its banners";
 
-/* Update dot */
+/* Update dot and what's new */
 "Update to %@…" = "Update to %@…";
+"What's new" = "What's new";
+"All release notes" = "All release notes";
+"Enjoying NotificationNanny?" = "Enjoying NotificationNanny?";
+"A star on GitHub helps others find it." = "A star on GitHub helps others find it.";
+"Star on GitHub" = "Star on GitHub";
+"Close" = "Close";
+"Exception groups can match words in a notification." = "Exception groups can match words in a notification.";
+"Banners from different groups keep their own spots." = "Banners from different groups keep their own spots.";
+"A check after macOS updates tells you if something broke." = "A check after macOS updates tells you if something broke.";

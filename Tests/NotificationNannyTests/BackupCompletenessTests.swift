@@ -11,6 +11,7 @@ struct BackupCompletenessTests {
         SelfCheckStore.Key.lastOS, SelfCheckStore.Key.lastResult, SelfCheckStore.Key.pending,
         SelfCheckStore.Key.missRetried, SelfCheckStore.Key.rearmed,
         UpdateStore.Key.lastCheck, UpdateStore.Key.newestKnown,
+        WhatsNewStore.Key.lastSeenVersion, WhatsNewStore.Key.pendingVersion,
     ]
 
     private func makeSettings() -> (AppSettings, UserDefaults, String) {
@@ -73,6 +74,9 @@ struct BackupCompletenessTests {
         let updates = UpdateStore(defaults: sourceDefaults)
         updates.lastCheck = Date()
         updates.newestKnown = "9.0.1"
+        let whatsNew = WhatsNewStore(defaults: sourceDefaults)
+        whatsNew.noteLaunch(version: "8.0.6")
+        whatsNew.noteLaunch(version: "9.0.0")
         s.flushPendingSaves()
 
         let (restored, restoredDefaults, restoredName) = makeSettings()
@@ -90,7 +94,8 @@ struct BackupCompletenessTests {
             #expect(content(result[key])?.isEqual(content(value)) == true, "\(key) didn't come back from the backup")
         }
         for key in [SelfCheckStore.Key.lastOS, SelfCheckStore.Key.lastResult, SelfCheckStore.Key.pending,
-                    UpdateStore.Key.lastCheck, UpdateStore.Key.newestKnown] {
+                    UpdateStore.Key.lastCheck, UpdateStore.Key.newestKnown,
+                    WhatsNewStore.Key.lastSeenVersion, WhatsNewStore.Key.pendingVersion] {
             #expect(source[key] != nil)
             #expect(result[key] == nil, "\(key) is bookkeeping and must stay out of backups")
         }

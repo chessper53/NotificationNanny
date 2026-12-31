@@ -396,5 +396,14 @@
 "Matches notifications by keywords" = "キーワードで通知を絞り込みます";
 "Hides its banners" = "バナーを隠します";
 
-/* Update dot */
+/* Update dot and what's new */
 "Update to %@…" = "%@ にアップデート…";
+"What's new" = "新機能";
+"All release notes" = "すべてのリリースノート";
+"Enjoying NotificationNanny?" = "NotificationNanny を気に入っていただけましたか？";
+"A star on GitHub helps others find it." = "GitHub でスターを付けると、ほかの人が見つけやすくなります。";
+"Star on GitHub" = "GitHub でスターを付ける";
+"Close" = "閉じる";
+"Exception groups can match words in a notification." = "例外グループで、通知内の単語に一致させられるようになりました。";
+"Banners from different groups keep their own spots." = "異なるグループのバナーが、それぞれの位置を保つようになりました。";
+"A check after macOS updates tells you if something broke." = "macOS のアップデート後にチェックが行われ、問題があればお知らせします。";

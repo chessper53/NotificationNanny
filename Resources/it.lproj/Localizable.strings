@@ -396,5 +396,14 @@
 "Matches notifications by keywords" = "Vale per le notifiche in base a parole chiave";
 "Hides its banners" = "Nasconde i suoi banner";
 
-/* Update dot */
+/* Update dot and what's new */
 "Update to %@…" = "Aggiorna a %@…";
+"What's new" = "Novità";
+"All release notes" = "Tutte le note di rilascio";
+"Enjoying NotificationNanny?" = "Ti piace NotificationNanny?";
+"A star on GitHub helps others find it." = "Una stella su GitHub aiuta altri a trovarlo.";
+"Star on GitHub" = "Metti una stella su GitHub";
+"Close" = "Chiudi";
+"Exception groups can match words in a notification." = "I gruppi di eccezioni possono riconoscere parole in una notifica.";
+"Banners from different groups keep their own spots." = "I banner di gruppi diversi mantengono ciascuno la propria posizione.";
+"A check after macOS updates tells you if something broke." = "Un controllo dopo gli aggiornamenti di macOS ti avvisa se qualcosa ha smesso di funzionare.";

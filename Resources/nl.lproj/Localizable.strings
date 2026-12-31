@@ -396,5 +396,14 @@
 "Matches notifications by keywords" = "Geldt voor meldingen op trefwoorden";
 "Hides its banners" = "Verbergt de banners";
 
-/* Update dot */
+/* Update dot and what's new */
 "Update to %@…" = "Werk bij naar %@…";
+"What's new" = "Nieuw";
+"All release notes" = "Alle releaseopmerkingen";
+"Enjoying NotificationNanny?" = "Vind je NotificationNanny fijn?";
+"A star on GitHub helps others find it." = "Een ster op GitHub helpt anderen het te vinden.";
+"Star on GitHub" = "Geef een ster op GitHub";
+"Close" = "Sluit";
+"Exception groups can match words in a notification." = "Uitzonderingsgroepen kunnen woorden in een melding herkennen.";
+"Banners from different groups keep their own spots." = "Banners van verschillende groepen houden hun eigen plek.";
+"A check after macOS updates tells you if something broke." = "Een controle na updates van macOS laat je weten of er iets niet meer werkt.";
