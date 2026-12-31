@@ -1,9 +1,26 @@
 /// Leaving overlays keep their slots until their exit animations finish to avoid overlaps.
 enum PileOrder {
-    /// Order by first appearance; `ids` supplies native order to break ties.
+    /// How close together one app's banners must first show up to count as one burst.
+    static let burst: Double = 2
+
+    /// Order by first appearance; `ids` supplies native order, newest first, to break ties.
     /// Temporary banners can appear below older Persistent banners in native order.
-    static func arrange(_ ids: [String], firstSeen: [String: Double], newestAtBottom: Bool) -> [String] {
-        let ranked = ids.enumerated().map { (index: $0.offset, id: $0.element, seen: firstSeen[$0.element] ?? 0) }
+    /// A burst from one app is the exception: macOS can show the last of it before the ones in
+    /// between, which would then look newer. Within a burst its own order wins.
+    static func arrange(_ ids: [String], firstSeen: [String: Double], newestAtBottom: Bool,
+                        app: [String: String] = [:]) -> [String] {
+        var order: [Double] = []
+        for (i, id) in ids.enumerated() {
+            let seen = firstSeen[id] ?? 0
+            var t = seen
+            for j in 0..<i {
+                let above = ids[j], aboveSeen = firstSeen[above] ?? 0
+                guard let name = app[id], name == app[above], seen > aboveSeen, seen - aboveSeen <= burst else { continue }
+                t = min(t, order[j] - 0.001)
+            }
+            order.append(t)
+        }
+        let ranked = ids.enumerated().map { (index: $0.offset, id: $0.element, seen: order[$0.offset]) }
         let newestFirst = ranked.sorted { a, b in
             a.seen != b.seen ? a.seen > b.seen : a.index < b.index
         }.map(\.id)

@@ -195,7 +195,9 @@ extension NotificationRepositioner {
         let leaving = arriving ? [] : Set(slots.values.filter { ($0.leavingUntil ?? 0) > now }.map(\.id))
         for item in items where bannerFirstSeen[item.id] == nil { bannerFirstSeen[item.id] = now }
         let arranged = PileOrder.arrange(items.map(\.id), firstSeen: bannerFirstSeen,
-                                         newestAtBottom: settings.newestBannerAtBottom)
+                                         newestAtBottom: settings.newestBannerAtBottom,
+                                         app: Dictionary(items.compactMap { item in item.name.map { (item.id, $0) } },
+                                                         uniquingKeysWith: { a, _ in a }))
 
         // Every banner here is an overlay, native looking ones included, so each can go to its own
         // group's spot.

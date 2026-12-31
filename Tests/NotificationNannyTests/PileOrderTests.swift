@@ -88,4 +88,24 @@ struct PileOrderTests {
         #expect(split(["s1"], previous: ["s1", "o1"], leaving: ["o1"]) == [["s1"], ["o1"]])
         #expect(split(["s1"], previous: ["s1", "o1"]) == [["s1"]])
     }
+
+    /// macOS showed Five before Two to Four; its own list has them in order, and that wins.
+    @Test func burstFromOneApp_keepsNotificationCentersOrder() {
+        let native = ["five", "four", "three", "two", "one"]
+        let seen = ["one": 0.5, "five": 1.6, "four": 1.9, "three": 1.9, "two": 1.9]
+        let app = Dictionary(uniqueKeysWithValues: native.map { ($0, "Lab Alpha") })
+        #expect(PileOrder.arrange(native, firstSeen: seen, newestAtBottom: false, app: app) == native)
+        #expect(PileOrder.arrange(native, firstSeen: seen, newestAtBottom: true, app: app) == native.reversed())
+    }
+
+    /// Other apps, and banners further apart, still go by when they showed up.
+    @Test func otherAppsAndLaterBanners_keepFirstSeenOrder() {
+        let native = ["persistent", "temporary"]
+        let seen = ["persistent": 0.0, "temporary": 1.0]
+        #expect(PileOrder.arrange(native, firstSeen: seen, newestAtBottom: false,
+                                  app: ["persistent": "Calendar", "temporary": "Slack"]) == ["temporary", "persistent"])
+        let late = ["persistent": 0.0, "temporary": 5.0]
+        #expect(PileOrder.arrange(native, firstSeen: late, newestAtBottom: false,
+                                  app: ["persistent": "Slack", "temporary": "Slack"]) == ["temporary", "persistent"])
+    }
 }
