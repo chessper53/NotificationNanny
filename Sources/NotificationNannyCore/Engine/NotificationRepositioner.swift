@@ -29,6 +29,9 @@ final class Debouncer {
 package final class NotificationRepositioner: ObservableObject {
     @Published package private(set) var hasAccessibilityPermission: Bool
     @Published package private(set) var isObserving: Bool = false
+    /// Notification Center shows banners that Accessibility can't reach; see
+    /// NotificationRepositioner+StaleAccessibility.
+    @Published package internal(set) var bannersUnreadable = false
 
     private let permissionMonitor = AccessibilityPermissionMonitor()
     let resolver = AppNameResolver()
@@ -101,6 +104,7 @@ package final class NotificationRepositioner: ObservableObject {
             DistributedNotificationCenter.default().addObserver(
                 forName: Notification.Name("com.notificationnanny.lab.wake"), object: nil, queue: .main
             ) { [weak self] _ in Task { @MainActor [weak self] in self?.handleSystemWake() } }
+            registerStaleAccessibilityLab()
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification,
@@ -310,6 +314,7 @@ package final class NotificationRepositioner: ObservableObject {
             nativePiles.removeValue(forKey: key)
             loggedSkippedKeys.remove(key)
             if let bound = testBannerWindow, CFEqual(bound, element) { testBannerWindow = nil }
+            dropFallbackHostIfDestroyed(element)
             stopScaleHammer()
             customBannerManager.dismiss(key: key)
             scheduleDestroySweep()
@@ -321,6 +326,7 @@ package final class NotificationRepositioner: ObservableObject {
             // Invalidate window name caches because successive banners reuse one host.
             resolver.invalidateAll()
             axLog.debug("handleAXEvent: layoutChanged — scheduling sweep")
+            if fakeStaleAccessibility != nil { fakeUnreadableArrival() }
             trackLayoutChange()
             return
         }
@@ -362,7 +368,7 @@ package final class NotificationRepositioner: ObservableObject {
         }
 
         axLog.debug("handleAXEvent: proceeding to repositionWindow")
-        repositionWindow(element)
+        repositionWindow(element, created: notification == kAXWindowCreatedNotification as String)
     }
 
     private let destroySweepDebouncer = Debouncer()
@@ -522,13 +528,11 @@ package final class NotificationRepositioner: ObservableObject {
                 logger.log("Notification Center slow to answer — a sweep took \(String(format: "%.1f", ms / 1000))s", level: .warn, tag: "AX")
             }
         }
-        guard let ncApp else {
+        guard ncApp != nil else {
             log.debug("repositionVisibleWindows: ncApp is nil, skipping")
             return false
         }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else {
+        guard let windows = sweepNCWindows() else {
             log.debug("repositionVisibleWindows: failed to get windows from ncApp")
             return false
         }
@@ -561,6 +565,7 @@ package final class NotificationRepositioner: ObservableObject {
             return (w, t)
         }
         log.debug("repositionVisibleWindows: \(baseTargets.count) repositionable target(s)")
+        noteSweepTargets(baseTargets)
         for (i, (window, base)) in baseTargets.enumerated() {
             guard !sweepOverran else { break }
             if allExpired(window) {
@@ -663,6 +668,11 @@ package final class NotificationRepositioner: ObservableObject {
     package private(set) lazy var selfCheck: SelfCheckController = makeSelfCheckController()
 
     let customBannerManager = CustomBannerManager()
+
+    var ncHealth = NCAccessibilityHealth()
+    /// Notification Center's banner window found by hit testing while AXWindows omits it.
+    var fallbackHost: AXUIElement?
+    var fakeStaleAccessibility: StaleAccessibilityFake?
 
     var isDisplaySleeping = false
     var pendingWakeWindows: [AXUIElement] = []

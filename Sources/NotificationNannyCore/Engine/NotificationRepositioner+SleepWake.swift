@@ -95,10 +95,7 @@ extension NotificationRepositioner {
     private static let wakeRestartDelay: Double = 2
 
     private func bannersUpCount() -> Int {
-        guard let ncApp else { return 0 }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return 0 }
+        guard let windows = sweepNCWindows() else { return 0 }
         return windows.reduce(0) { $0 + resolver.findBannerElements(in: $1).count }
     }
 

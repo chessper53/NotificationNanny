@@ -6,10 +6,7 @@ private let log = Logger(subsystem: "com.notificationnanny", category: "repositi
 
 extension NotificationRepositioner {
     func stackIndex(for window: AXUIElement, baseTarget: RepositionTarget) -> Int {
-        guard let ncApp else { return 0 }
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(ncApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return 0 }
+        guard let windows = sweepNCWindows() else { return 0 }
         var count = 0
         for other in windows {
             guard !CFEqual(other, window) else { break }
@@ -129,23 +126,29 @@ extension NotificationRepositioner {
         findBannerElement(in: window) != nil && appName(for: window) != nil
     }
 
-    func repositionWindow(_ window: AXUIElement, attempt: Int = 0) {
+    /// `created` marks a window created arrival, the only kind the stale Accessibility detector
+    /// counts.
+    func repositionWindow(_ window: AXUIElement, attempt: Int = 0, created: Bool = false) {
         let gen = nextGeneration(for: CFHash(window))
         let testGroupID = effectiveTestGroup(for: window)
+        let ready = testGroupID != nil || isBannerReady(window)
 
-        if testGroupID == nil, attempt < 3, !isBannerReady(window) {
+        if !ready, attempt < 3 {
             let delay: Double = [0.05, 0.15, 0.35][attempt]
             logger.log("Banner not ready — retry \(attempt + 1)/3 in \(Int(delay * 1000))ms", level: .debug, tag: "Banner")
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.isCurrentGeneration(gen, for: CFHash(window)) else { return }
-                self.repositionWindow(window, attempt: attempt + 1)
+                self.repositionWindow(window, attempt: attempt + 1, created: created)
             }
             return
         }
-        if testGroupID == nil, attempt >= 3, !isBannerReady(window) {
+        if !ready {
             let subrole = window.stringAttribute(kAXSubroleAttribute as String) ?? "none"
             let context = recentDisplayEventDescription().map { ", \($0)" } ?? ""
             logger.log("Readiness gate exhausted after 3 retries — proceeding as non-banner (window subrole: \(subrole)\(context))", tag: "Banner")
+            if created, noteUnreadableArrival(window) { return }
+        } else if testGroupID == nil {
+            noteBannerSeen(in: window)
         }
 
         log.debug("repositionWindow: computing base target (stackIndex=0)")

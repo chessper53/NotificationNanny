@@ -97,6 +97,7 @@ package enum Diagnostics {
         }
 
         r.append(selfCheckItem(repositioner.selfCheck.lastResult))
+        if repositioner.isObserving { r.append(bannerVisibilityItem(repositioner.bannerVisibility)) }
 
         let customBannerActive = settings.shouldUseCustomBanner(for: nil)
         var customReason = ""
@@ -211,6 +212,24 @@ package enum Diagnostics {
         case .inconclusive: status = .info
         }
         return DiagItem(label: "Self check", detail: result.summary, status: status)
+    }
+
+    static func bannerVisibilityItem(_ visibility: BannerVisibility) -> DiagItem {
+        let label = "Banner visibility"
+        switch visibility {
+        case .normal:
+            return DiagItem(label: label, detail: "Notification Center exposes its banners", status: .ok)
+        case .suspect:
+            return DiagItem(label: label, detail: "A banner arrived that Accessibility couldn't read", status: .info)
+        case .viaHitTest:
+            return DiagItem(label: label,
+                            detail: "Found by hit testing; Notification Center's window list is stale",
+                            status: .warn)
+        case .blind:
+            return DiagItem(label: label,
+                            detail: "Notification Center isn't exposing its banners to Accessibility; restarting the Mac or changing displays usually fixes it",
+                            status: .fail)
+        }
     }
 
     /// Opens the prefilled GitHub issue and copies the full report, which may not fit in the URL.

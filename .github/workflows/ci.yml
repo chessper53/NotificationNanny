@@ -58,7 +58,7 @@ jobs:
           - name: banners and placement
             filter: 'NotificationNannyTests\.(BannerAnchoringTests|BannerDecisionTests|BannerDismissTimersTests|BannerOverlayHeightTests|BannerPileGeometryTests|BannerTextSplitTests|CalendarDayViewTests|GroupMatcherTests|NotificationPositionGeometryTests|NotificationPositionTests|ParkedWindowHomeTests|PileOrderTests|MixedPileTests|RecentDisplayEventTests|ScreenPlacementTests)'
           - name: Notification Center panel and widgets
-            filter: 'NotificationNannyTests\.(ClockClickQueueTests|ClockHitAreaTests|NCActionNamesTests|NCHistoryPruningTests|NCMenuFilterTests|NCMenuTickTests|NCPanelModelTests|NCPanelOffsetTests|NCWidgetCacheTests|NCWidgetCapturePolicyTests|NCWidgetPlacementTests|NCWidgetWalkPolicyTests|WidgetBlankTests|WidgetCropTests)'
+            filter: 'NotificationNannyTests\.(ClockClickQueueTests|ClockHitAreaTests|NCAccessibilityHealthTests|NCActionNamesTests|NCHistoryPruningTests|NCMenuFilterTests|NCMenuTickTests|NCPanelModelTests|NCPanelOffsetTests|NCWidgetCacheTests|NCWidgetCapturePolicyTests|NCWidgetPlacementTests|NCWidgetWalkPolicyTests|WidgetBlankTests|WidgetCropTests)'
           - name: diagnostics and system
             filter: 'NotificationNannyTests\.(AppIconCacheTests|AppNameFromDescriptionTests|AXIntegrationTests|AXStringTests|CrashDiagnosticsTests|InstalledAppIndexLocalizedNameTests|LocalizationTests|LogPrivacyTests|NannyLoggerTests|PrivacyAccessTests|SelfCheckEvaluationTests|SelfCheckFrameToleranceTests|SelfCheckOSChangeTests|SelfCheckSchedulingTests|UpdateAvailabilityTests|UpdateDotTests|UpdateScheduleTests|WhatsNewTests)'
     steps:

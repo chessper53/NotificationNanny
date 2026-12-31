@@ -383,6 +383,8 @@
 "NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway.";
 "Stop sharing your screen to run the check." = "Stop sharing your screen to run the check.";
 "(check %@)" = "(check %@)";
+"NotificationNanny can't see your banners right now" = "NotificationNanny can't see your banners right now";
+"Notification Center isn't showing its banners to Accessibility. Restarting your Mac or changing displays usually fixes this." = "Notification Center isn't showing its banners to Accessibility. Restarting your Mac or changing displays usually fixes this.";
 
 /* Keyword rules */
 "Keywords" = "Keywords";

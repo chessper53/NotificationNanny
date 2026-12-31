@@ -383,6 +383,8 @@
 "NotificationNanny may not send notifications, so the automatic check was skipped. Run Self Check to test anyway." = "NotificationNanny mag geen meldingen sturen, dus de automatische controle is overgeslagen. Voer de zelftest uit om toch te testen.";
 "Stop sharing your screen to run the check." = "Stop met schermdeling om de controle uit te voeren.";
 "(check %@)" = "(controle %@)";
+"NotificationNanny can't see your banners right now" = "NotificationNanny kan je banners nu niet zien";
+"Notification Center isn't showing its banners to Accessibility. Restarting your Mac or changing displays usually fixes this." = "Berichtencentrum maakt zijn banners niet zichtbaar voor Toegankelijkheid. Meestal helpt het om je Mac opnieuw op te starten of je beeldschermen te wijzigen.";
 
 /* Keyword rules */
 "Keywords" = "Trefwoorden";

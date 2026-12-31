@@ -82,6 +82,10 @@ extension NotificationRepositioner {
             return
         }
         logger.log("NC PID \(ncPid) — \(windows.count) window(s)", tag: "Debug")
+        if let host = fallbackHost {
+            logger.log("── banner window found by hit testing (not in AXWindows) ──", tag: "Debug")
+            dumpAXElement(host, depth: 0)
+        }
         for (i, w) in windows.enumerated() {
             let banner = findBannerElement(in: w) != nil
             logger.log("── window[\(i)]\(banner ? " (has banner)" : "") ──", tag: "Debug")

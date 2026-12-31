@@ -154,6 +154,9 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
         if let warning = repositioner.selfCheck.warning {
             addSelfCheckWarning(to: menu, version: warning.os.version, loc: loc)
         }
+        if repositioner.bannersUnreadable {
+            addUnreadableBannersWarning(to: menu, loc: loc)
+        }
 
         if let newer = updates.newerVersion {
             let item = NSMenuItem(title: String(format: loc.string("Update to %@…"), newer),
@@ -223,6 +226,26 @@ final class AppCoordinator: NSObject, ObservableObject, NSApplicationDelegate, N
         report.indentationLevel = 1
         menu.addItem(report)
         menu.addItem(.separator())
+    }
+
+    private func addUnreadableBannersWarning(to menu: NSMenu, loc: LocalizationManager) {
+        let header = NSMenuItem(title: loc.string("NotificationNanny can't see your banners right now"),
+                                action: #selector(openSettingsFromMenu), keyEquivalent: "")
+        header.target = self
+        header.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        header.toolTip = loc.string("Notification Center isn't showing its banners to Accessibility. Restarting your Mac or changing displays usually fixes this.")
+        menu.addItem(header)
+        let report = NSMenuItem(title: loc.string("Report a Bug…"),
+                                action: #selector(reportUnreadableBannersFromMenu), keyEquivalent: "")
+        report.target = self
+        report.indentationLevel = 1
+        menu.addItem(report)
+        menu.addItem(.separator())
+    }
+
+    @objc private func reportUnreadableBannersFromMenu() {
+        Diagnostics.openBugReport(settings: settings, repositioner: repositioner, launchAtLogin: launchAtLogin,
+                                  title: "Bug: banners not visible to Accessibility on macOS \(OSRelease.current.version)")
     }
 
     @objc private func runSelfCheckFromMenu() {
