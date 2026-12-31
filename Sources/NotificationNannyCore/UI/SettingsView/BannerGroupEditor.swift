@@ -104,7 +104,7 @@ struct BannerGroupEditor: View {
                 }
             }
             if let tint = group.bannerTint {
-                TintStrengthSlider(value: Binding(
+                TintStrengthSlider(color: tint.color, value: Binding(
                     get: { settings.group(by: group.id)?.bannerTint?.strength ?? tint.strength },
                     set: { v in update { $0.bannerTint?.strength = v } }
                 ))

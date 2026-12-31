@@ -281,6 +281,9 @@
 "Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most." = "Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most.";
 "No apps in this exception group yet. Add them on the Banner tab." = "No apps in this exception group yet. Add them on the Banner tab.";
 "Strength" = "Strength";
+"Glass" = "Glass";
+"Exact color" = "Exact color";
+"How it looks over a light and a dark background." = "How it looks over a light and a dark background.";
 "Want different settings for some apps? Make an exception group of them, and pick what's different." = "Want different settings for some apps? Make an exception group of them, and pick what's different.";
 "Every app outside an exception group shows its banners here." = "Every app outside an exception group shows its banners here.";
 

@@ -193,7 +193,7 @@ struct NotificationCenterTabView: View {
                 }
             }
             if own, let tint {
-                TintStrengthSlider(value: Binding(
+                TintStrengthSlider(color: tint.color, value: Binding(
                     get: { settings.customNotificationCenterTint?.strength ?? tint.strength },
                     set: { settings.customNotificationCenterTint?.strength = $0 }
                 ))

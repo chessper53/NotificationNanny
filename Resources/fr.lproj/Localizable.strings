@@ -281,6 +281,9 @@
 "Apps in an exception group use its settings below instead of All apps', and its own place on the Position tab. An app is in one exception group at most." = "Les apps d'un groupe d'exception utilisent ses réglages ci-dessous au lieu de ceux de toutes les apps, et son propre emplacement dans l'onglet Position. Une app appartient à un seul groupe d'exception au plus.";
 "No apps in this exception group yet. Add them on the Banner tab." = "Aucune app dans ce groupe d'exception pour l'instant. Ajoutez-les dans l'onglet Bannière.";
 "Strength" = "Intensité";
+"Glass" = "Verre";
+"Exact color" = "Couleur exacte";
+"How it looks over a light and a dark background." = "Rendu sur un fond clair et sur un fond sombre.";
 "Want different settings for some apps? Make an exception group of them, and pick what's different." = "Des réglages différents pour certaines apps ? Mettez-les dans un groupe d'exception et choisissez ce qui change.";
 "Every app outside an exception group shows its banners here." = "Toute app hors d'un groupe d'exception affiche ses bannières ici.";
 

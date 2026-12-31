@@ -52,7 +52,7 @@ struct BannerTabView: View {
                                onDefault: { settings.clearBannerColor() },
                                onPick: { settings.bannerColor = $0 })
                 if let tint = settings.bannerTint {
-                    TintStrengthSlider(value: Binding(get: { settings.bannerTint?.strength ?? tint.strength },
+                    TintStrengthSlider(color: tint.color, value: Binding(get: { settings.bannerTint?.strength ?? tint.strength },
                                                       set: { settings.bannerTint?.strength = $0 }))
                 }
                 SettingsNote(settings.hasBannerColor ? "Tint active. Custom renderer on" : "No tint")
