@@ -221,6 +221,7 @@ struct SelfCheckSchedulingTests {
     @MainActor
     final class Fake {
         var enabled = true
+        var afterUpdates = true
         var snoozed = false
         var accessibility = true
         var attached = true
@@ -237,6 +238,7 @@ struct SelfCheckSchedulingTests {
         func controller() -> SelfCheckController {
             let env = SelfCheckController.Environment(
                 isEnabled: { [unowned self] in enabled },
+                runsAfterUpdates: { [unowned self] in afterUpdates },
                 isSnoozed: { [unowned self] in snoozed },
                 hasAccessibility: { [unowned self] in accessibility },
                 isAttached: { [unowned self] in attached },
@@ -297,6 +299,31 @@ struct SelfCheckSchedulingTests {
         #expect(fake.scheduled.isEmpty)
         fake.controller().launch()
         #expect(fake.scheduled.isEmpty)
+    }
+
+    @Test func automaticCheckOff_skipsThisUpdate_evenWhenTurnedOnLater() {
+        let fake = Fake()
+        fake.afterUpdates = false
+        let c = fake.afterUpdate()
+        c.launch()
+        #expect(fake.scheduled.isEmpty)
+        fake.afterUpdates = true
+        c.opportunity()
+        fake.controller().launch()
+        #expect(fake.scheduled.isEmpty)
+        #expect(fake.runs.isEmpty)
+        // A check by hand still runs.
+        c.runNow()
+        #expect(fake.runs == [.manual])
+    }
+
+    @Test func automaticCheckTurnedOffWhileWaiting_doesntRun() {
+        let fake = Fake()
+        let c = fake.afterUpdate()
+        c.launch()
+        fake.afterUpdates = false
+        fake.fireScheduled()
+        #expect(fake.runs.isEmpty)
     }
 
     @Test func disabled_doesntSchedule_untilTurnedOn() {

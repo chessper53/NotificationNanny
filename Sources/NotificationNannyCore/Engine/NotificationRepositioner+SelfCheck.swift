@@ -39,6 +39,7 @@ extension NotificationRepositioner {
     func makeSelfCheckController() -> SelfCheckController {
         let env = SelfCheckController.Environment(
             isEnabled: { [weak self] in self?.settings?.isEnabled ?? false },
+            runsAfterUpdates: { [weak self] in self?.settings?.selfCheckAfterUpdates ?? false },
             isSnoozed: { [weak self] in
                 guard let s = self?.settings else { return false }
                 return s.isEnabled && !s.isActive

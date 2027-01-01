@@ -365,7 +365,8 @@
 "Checking…" = "チェック中…";
 "Self check" = "セルフチェック";
 "Run Self Check" = "セルフチェックを実行";
-"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update." = "テスト通知を1件送信し、NotificationNanny がそれを検出して読み取り、所定の位置に配置できるかを確認します。macOS のアップデート後には自動でも実行されます。";
+"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place." = "テスト通知を1件送信し、NotificationNanny がそれを検出して読み取り、所定の位置に配置できるかを確認します。";
+"Run by itself after macOS updates" = "macOS のアップデート後に自動で実行";
 "Not run yet" = "まだ実行されていません";
 "Passed on macOS %@" = "macOS %@ で合格";
 "Failed on macOS %@" = "macOS %@ で失敗";
@@ -413,4 +414,4 @@
 "Close" = "閉じる";
 "Exception groups can match words in a notification." = "例外グループで、通知内の単語に一致させられるようになりました。";
 "Banners from different groups keep their own spots." = "異なるグループのバナーが、それぞれの位置を保つようになりました。";
-"A check after macOS updates tells you if something broke." = "macOS のアップデート後にチェックが行われ、問題があればお知らせします。";
+"Background colours show as picked, from glassy to exact." = "背景色が選んだとおりに表示されます。ガラス調から正確な色まで選べます。";

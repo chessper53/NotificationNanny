@@ -7,7 +7,7 @@ package enum WhatsNew {
         "8.0.7": [
             "Exception groups can match words in a notification.",
             "Banners from different groups keep their own spots.",
-            "A check after macOS updates tells you if something broke.",
+            "Background colours show as picked, from glassy to exact.",
         ],
     ]
 

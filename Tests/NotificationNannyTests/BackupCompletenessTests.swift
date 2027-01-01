@@ -39,6 +39,7 @@ struct BackupCompletenessTests {
         s.avoidNCPanel = false
         s.customNotificationCenter = true
         s.pruneOldNotifications = true
+        s.selfCheckAfterUpdates = true
         s.customNotificationCenterWidgets = true
         s.customNotificationCenterCover = true
         s.customNotificationCenterAppFilter = true

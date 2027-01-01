@@ -41,6 +41,14 @@ struct AppSettingsPersistenceTests {
         #expect(store.make().newestBannerAtBottom == true)
     }
 
+    /// The automatic check shows a test banner, so it stays off until it is turned on.
+    @Test func selfCheckAfterUpdates_defaultsOff_andPersists() {
+        let store = Store(); defer { store.cleanup() }
+        #expect(store.make().selfCheckAfterUpdates == false)
+        store.make().selfCheckAfterUpdates = true
+        #expect(store.make().selfCheckAfterUpdates == true)
+    }
+
     /// Cleanup closes real notifications, so it stays off until it is turned on.
     @Test func pruneOldNotifications_defaultsOff_andPersists() {
         let store = Store(); defer { store.cleanup() }
