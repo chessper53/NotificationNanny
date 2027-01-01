@@ -131,7 +131,9 @@ package final class NotificationRepositioner: ObservableObject {
                 for bound in self.testWindows.values { self.snapWindow(bound.window, stackOffset: 0) }
             }
             .store(in: &cancellables)
-        startObserving()
+        // This runs while SwiftUI builds the app's scenes. Laying out banners or a Clear All pill
+        // inside that update aborts the app, so banners already up wait a turn.
+        startObserving(deferringFirstSweep: true)
     }
 
     func refreshAccessibilityStatus() {
@@ -148,7 +150,7 @@ package final class NotificationRepositioner: ObservableObject {
         }
     }
 
-    func startObserving() {
+    func startObserving(deferringFirstSweep: Bool = false) {
         guard hasAccessibilityPermission else {
             permissionMonitor.startPollingIfNeeded { [weak self] in
                 self?.hasAccessibilityPermission = true
@@ -176,9 +178,11 @@ package final class NotificationRepositioner: ObservableObject {
         // Which panel check applies here; see isNCPanelOpen. Untested releases report it.
         let panelSignal = ncExpandedState() == .unsupported ? "no AXExpanded, panel found by focus" : "AXExpanded"
         logger.log("Notification Center panel detection: \(panelSignal)", tag: "AX")
-        // At launch this runs while SwiftUI builds the app's scenes. Laying out banners or a
-        // Clear All pill inside that update aborts the app, so banners already up wait a turn.
-        DispatchQueue.main.async { [weak self] in self?.repositionVisibleWindows() }
+        if deferringFirstSweep {
+            DispatchQueue.main.async { [weak self] in self?.repositionVisibleWindows() }
+        } else {
+            repositionVisibleWindows()
+        }
         startAttachmentWatchdog()
     }
 
