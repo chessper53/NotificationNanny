@@ -5,6 +5,11 @@ All notable changes to NotificationNanny are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.0.8] — 2027-01-01
+
+### Fixed
+- **NotificationNanny crashed at launch** when banners from two or more apps were already on screen together, for example after updating with a calendar alert up, and kept crashing until they were gone. It now starts normally and places them.
+
 ## [8.0.7] — 2027-01-01
 
 ### Added
