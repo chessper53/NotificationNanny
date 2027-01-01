@@ -81,6 +81,8 @@ struct WhatsNewTests {
 
     @Test func shippedNotesAreLocalizationKeys() throws {
         #expect(WhatsNew.notes["8.0.7"]?.count == 3)
+        // 8.0.8 only fixes 8.0.7, so updates straight from 8.0.6 still see what changed.
+        #expect(WhatsNew.notes["8.0.8"] == WhatsNew.notes["8.0.7"])
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Resources/en.lproj/Localizable.strings")
         let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)

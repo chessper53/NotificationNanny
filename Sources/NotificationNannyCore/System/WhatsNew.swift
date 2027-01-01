@@ -4,11 +4,15 @@ import Foundation
 /// key; a version without an entry shows no card.
 package enum WhatsNew {
     package static let notes: [String: [String]] = [
-        "8.0.7": [
-            "Exception groups can match words in a notification.",
-            "Banners from different groups keep their own spots.",
-            "Background colours show as picked, from glassy to exact.",
-        ],
+        "8.0.7": release807,
+        // A fix for 8.0.7 only; most updates skip 8.0.7, so its card shows again.
+        "8.0.8": release807,
+    ]
+
+    private static let release807 = [
+        "Exception groups can match words in a notification.",
+        "Banners from different groups keep their own spots.",
+        "Background colours show as picked, from glassy to exact.",
     ]
 
     package static func releaseNotesURL(for version: String) -> URL {
