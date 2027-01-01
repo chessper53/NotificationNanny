@@ -351,12 +351,20 @@ package final class AppSettings: ObservableObject {
         return NSScreen.screens.first(where: { $0.displayID == id })?.stableDisplayKey
     }
 
-    private static func resolveScreen(displayID: CGDirectDisplayID, stableKey: String?) -> NSScreen? {
+    /// A stored display ID, or none when the value can't be one: a negative or oversized number
+    /// would otherwise stop the app at launch.
+    static func displayID(_ stored: Int) -> CGDirectDisplayID {
+        CGDirectDisplayID(exactly: stored) ?? 0
+    }
+
+    /// A display known by its stable key is only that display: while it is unplugged another one
+    /// can be given its numeric ID, and banners must not follow the number there. Only settings
+    /// from before stable keys go by the number.
+    static func resolveScreen(displayID: CGDirectDisplayID, stableKey: String?,
+                              screens: [NSScreen] = NSScreen.screens) -> NSScreen? {
         guard displayID != 0 else { return nil }
-        if let stableKey, let screen = NSScreen.screens.first(where: { $0.stableDisplayKey == stableKey }) {
-            return screen
-        }
-        return NSScreen.screens.first(where: { $0.displayID == displayID })
+        if let stableKey { return screens.first { $0.stableDisplayKey == stableKey } }
+        return screens.first { $0.displayID == displayID }
     }
 
     func setGroupTargetDisplay(_ displayID: CGDirectDisplayID, forGroupID groupID: UUID) {
@@ -465,7 +473,7 @@ package final class AppSettings: ObservableObject {
         self.customNotificationCenterScale = (defaults.object(forKey: Key.customNotificationCenterScale) as? Double) ?? 1
         self.customNotificationCenterSide = defaults.string(forKey: Key.customNotificationCenterSide)
             .flatMap(NCPanelSide.init(rawValue:)) ?? .right
-        self.customNotificationCenterDisplayID = CGDirectDisplayID(defaults.integer(forKey: Key.customNotificationCenterDisplayID))
+        self.customNotificationCenterDisplayID = Self.displayID(defaults.integer(forKey: Key.customNotificationCenterDisplayID))
         self.customNotificationCenterTopOffset = defaults.double(forKey: Key.customNotificationCenterTopOffset)
         self.customNotificationCenterXOffset = defaults.double(forKey: Key.customNotificationCenterXOffset)
         self.customNotificationCenterOwnBackground = defaults.bool(forKey: Key.customNotificationCenterOwnBackground)
@@ -502,7 +510,7 @@ package final class AppSettings: ObservableObject {
         self.hideMenuBarIcon = (defaults.object(forKey: Key.hideMenuBarIcon) as? Bool) ?? false
         self.settingsAppearance = defaults.string(forKey: Key.settingsAppearance)
             .flatMap(SettingsAppearance.init(rawValue:)) ?? .system
-        self.targetDisplayID    = CGDirectDisplayID(max(0, defaults.integer(forKey: Key.targetDisplay)))
+        self.targetDisplayID    = Self.displayID(defaults.integer(forKey: Key.targetDisplay))
 
         if let data = defaults.data(forKey: Key.placements),
            let decoded = try? JSONDecoder().decode([String: ScreenPlacement].self, from: data) {
@@ -895,6 +903,8 @@ package final class AppSettings: ObservableObject {
         var followActiveScreen: Bool?
         var redactBannerContent: Bool?
         var newestBannerAtBottom: Bool?
+        /// Missing in older backups, which import it off: cleanup deletes notifications.
+        var pruneOldNotifications: Bool?
         var appGroups: [AppGroup]
         /// Optional: backups from before sound groups import with none.
         var soundGroups: [SoundGroup]?
@@ -941,6 +951,7 @@ package final class AppSettings: ObservableObject {
             followActiveScreen: followActiveScreen,
             redactBannerContent: redactBannerContent,
             newestBannerAtBottom: newestBannerAtBottom,
+            pruneOldNotifications: pruneOldNotifications,
             appGroups: appGroups,
             soundGroups: soundGroups,
             allAppsSound: allAppsSound,
@@ -1033,7 +1044,8 @@ package final class AppSettings: ObservableObject {
         // Retain disconnected screens' stable keys so their placement resolves when they return.
         let screen = Self.resolveScreen(displayID: imported.targetDisplayID, stableKey: imported.targetDisplayUUID)
         targetDisplayID     = screen?.displayID ?? imported.targetDisplayID
-        if screen == nil, let key = imported.targetDisplayUUID {
+        // Setting the ID stores the key of whichever display has it now; keep the backup's own.
+        if let key = imported.targetDisplayUUID {
             defaults.set(key, forKey: Key.targetDisplayUUID)
         }
         autoDismissSeconds  = imported.autoDismissSeconds
@@ -1062,6 +1074,7 @@ package final class AppSettings: ObservableObject {
         followActiveScreen  = imported.followActiveScreen ?? false
         redactBannerContent = imported.redactBannerContent ?? false
         newestBannerAtBottom = imported.newestBannerAtBottom ?? false
+        pruneOldNotifications = imported.pruneOldNotifications ?? false
         appGroups           = imported.appGroups
         soundGroups         = imported.soundGroups ?? []
         allAppsSound        = imported.allAppsSound
@@ -1081,6 +1094,7 @@ package final class AppSettings: ObservableObject {
             name: name,
             placements: placements,
             targetDisplayID: targetDisplayID,
+            targetDisplayUUID: defaults.string(forKey: Key.targetDisplayUUID),
             autoDismissSeconds: autoDismissSeconds,
             bannerScale: bannerScale,
             bannerTint: bannerTint,
@@ -1094,7 +1108,9 @@ package final class AppSettings: ObservableObject {
 
     func applyPreset(_ preset: Preset) {
         placements         = preset.placements
-        targetDisplayID    = preset.targetDisplayID
+        let screen = Self.resolveScreen(displayID: preset.targetDisplayID, stableKey: preset.targetDisplayUUID)
+        targetDisplayID    = screen?.displayID ?? preset.targetDisplayID
+        if let key = preset.targetDisplayUUID { defaults.set(key, forKey: Key.targetDisplayUUID) }
         autoDismissSeconds = preset.autoDismissSeconds
         bannerScale        = preset.bannerScale
         bannerTint         = preset.bannerTint

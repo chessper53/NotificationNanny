@@ -118,6 +118,7 @@ extension NCPanelTakeover {
         stopWidgets()
         replyTimer?.invalidate()
         replyTimer = nil
+        actions.forgetAll()
         watchdog?.invalidate()
         watchdog = nil
         pendingRefresh?.cancel()

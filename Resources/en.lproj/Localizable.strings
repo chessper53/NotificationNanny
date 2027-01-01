@@ -234,7 +234,7 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there.";
 "Notification Center" = "Notification Center";
 "Use NotificationNanny's Notification Center" = "Use NotificationNanny's Notification Center";
-"Automatically remove notifications older than the 25 newest" = "Automatically remove notifications older than the 25 newest";
+"Automatically remove each app's notifications past its 25 newest" = "Automatically remove each app's notifications past its 25 newest";
 "List" = "List";
 "App filter above your notifications" = "App filter above your notifications";
 "A row of apps above the list; click one to see only its notifications." = "A row of apps above the list; click one to see only its notifications.";

@@ -21,6 +21,7 @@ extension NCPanelTakeover {
             app.activate()
         }
         let pressed = AXUIElementPerformAction(el, kAXPressAction as CFString)
+        let opening = openedAt
         let sinceOpen = Int((ProcessInfo.processInfo.systemUptime - openedAt) * 1000)
         logger.log("Row pressed \(sinceOpen) ms after opening: \(pressed.rawValue), \(rowElements.count) rows known", tag: "Panel")
         guard !row.isStack else {
@@ -39,8 +40,11 @@ extension NCPanelTakeover {
         }
         // Explicitly close the parked panel after opening a notification because it receives no
         // outside click.
+        // Only after a press that worked, and only the panel that was clicked: one reopened in the
+        // meantime is a new opening and must stay.
+        guard pressed == .success else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            guard let self, self.isActive, self.isPanelOpen() else { return }
+            guard let self, self.isActive, self.openedAt == opening, self.isPanelOpen() else { return }
             if !Self.pressMenuBarClock() {
                 self.logger.log("Couldn't find the menu bar clock to close Notification Center", level: .warn, tag: "Panel")
             }
@@ -154,12 +158,21 @@ extension NCPanelTakeover {
 
     func clearAll(_ section: NCPanelSnapshot.Section) {
         menu = nil
-        if let button = sectionButtons[section.id] {
+        // Notification Center's own button clears the whole section; with the app filter on, only
+        // the groups shown may go.
+        let full = snapshot.sections.first { $0.id == section.id }
+        if Self.showsWholeSection(section, of: full), let button = sectionButtons[section.id] {
             AXUIElementPerformAction(button, kAXPressAction as CFString)
         } else {
             for group in section.groups { clear(group) }
         }
         refreshSoon()
+    }
+
+    /// Whether `shown` is all of the section as Notification Center has it.
+    nonisolated static func showsWholeSection(_ shown: NCPanelSnapshot.Section, of full: NCPanelSnapshot.Section?) -> Bool {
+        guard let full else { return false }
+        return Set(shown.groups.map(\.id)) == Set(full.groups.map(\.id))
     }
 
     func editWidgets() {

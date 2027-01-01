@@ -6,6 +6,9 @@ struct Preset: Codable, Identifiable, Equatable {
     var name: String
     var placements: [String: ScreenPlacement]
     var targetDisplayID: CGDirectDisplayID
+    /// The display's stable key, so a preset follows the display rather than its numeric ID,
+    /// which another display can be given; nil in presets saved before it existed.
+    var targetDisplayUUID: String?
     var autoDismissSeconds: Double
     var bannerScale: Double
     var bannerTint: BannerTint?
@@ -15,7 +18,7 @@ struct Preset: Codable, Identifiable, Equatable {
     var bannerAnimation: BannerAnimation
 
     init(name: String, placements: [String: ScreenPlacement],
-         targetDisplayID: CGDirectDisplayID = 0, autoDismissSeconds: Double = 0,
+         targetDisplayID: CGDirectDisplayID = 0, targetDisplayUUID: String? = nil, autoDismissSeconds: Double = 0,
          bannerScale: Double = 1.0, bannerTint: BannerTint? = nil,
          holdWhileAsleep: Bool = false, pauseWhileStreaming: Bool = false,
          appGroups: [AppGroup] = [], bannerAnimation: BannerAnimation = .default) {
@@ -23,6 +26,7 @@ struct Preset: Codable, Identifiable, Equatable {
         self.name = name
         self.placements = placements
         self.targetDisplayID = targetDisplayID
+        self.targetDisplayUUID = targetDisplayUUID
         self.autoDismissSeconds = autoDismissSeconds
         self.bannerScale = bannerScale
         self.bannerTint = bannerTint
@@ -33,7 +37,7 @@ struct Preset: Codable, Identifiable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, placements, targetDisplayID, autoDismissSeconds, bannerScale
+        case id, name, placements, targetDisplayID, targetDisplayUUID, autoDismissSeconds, bannerScale
         case bannerTint, holdWhileAsleep, pauseWhileStreaming, appGroups, bannerAnimation
         // Legacy keys for migration
         case bannerColorR, bannerColorG, bannerColorB, hasBannerColor
@@ -45,6 +49,7 @@ struct Preset: Codable, Identifiable, Equatable {
         name               = try c.decode(String.self,                    forKey: .name)
         placements         = try c.decode([String: ScreenPlacement].self, forKey: .placements)
         targetDisplayID    = try c.decodeIfPresent(CGDirectDisplayID.self, forKey: .targetDisplayID) ?? 0
+        targetDisplayUUID  = try c.decodeIfPresent(String.self,           forKey: .targetDisplayUUID)
         autoDismissSeconds = try c.decodeIfPresent(Double.self,           forKey: .autoDismissSeconds) ?? 0
         bannerScale        = try c.decodeIfPresent(Double.self,           forKey: .bannerScale) ?? 1.0
         holdWhileAsleep    = try c.decodeIfPresent(Bool.self,             forKey: .holdWhileAsleep) ?? false
@@ -70,6 +75,7 @@ struct Preset: Codable, Identifiable, Equatable {
         try c.encode(name,               forKey: .name)
         try c.encode(placements,         forKey: .placements)
         try c.encode(targetDisplayID,    forKey: .targetDisplayID)
+        try c.encodeIfPresent(targetDisplayUUID, forKey: .targetDisplayUUID)
         try c.encode(autoDismissSeconds, forKey: .autoDismissSeconds)
         try c.encode(bannerScale,        forKey: .bannerScale)
         try c.encodeIfPresent(bannerTint, forKey: .bannerTint)

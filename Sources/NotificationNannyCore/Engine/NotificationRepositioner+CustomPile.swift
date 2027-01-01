@@ -213,10 +213,6 @@ extension NotificationRepositioner {
         }
 
         let live = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        interactingBanners = interactingBanners.filter { id in
-            guard live[id] != nil else { bannerActions.forget(id); return false }
-            return true
-        }
         func size(of id: String) -> CGSize {
             if let item = live[id] { return CGSize(width: item.size.width * scale(item), height: item.size.height * scale(item)) }
             return slots[id]?.size ?? .zero
@@ -256,9 +252,12 @@ extension NotificationRepositioner {
                 }
                 let key = overlayKey(id)
                 if customBannerManager.isActive(key: key) {
+                    customBannerManager.restyle(key: key, redact: settings.effectiveBannerRedaction(forGroupID: item.group),
+                                                tint: settings.effectiveBannerColor(forGroupID: item.group),
+                                                textColor: settings.effectiveBannerTextColor)
                     customBannerManager.move(key: key, axTopLeft: topLeft,
                                              width: size.width, height: size.height, scale: scale(item),
-                                             glide: !placingFromSettings)
+                                             glide: glidesCustomBanners)
                     if interactingBanners.contains(id), let content = item.content {
                         customBannerManager.update(key: key, content: content)
                     } else if placeholderBanners.contains(id), let content = item.content {

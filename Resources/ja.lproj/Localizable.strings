@@ -234,7 +234,7 @@
 "NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there." = "時計をクリックしたとき、通知センターのパネルの代わりに NotificationNanny 独自のリストを表示できます。通知は通知センターに残ります。これは同じ通知の別の表示で、ここでの操作はすべて通知センターに反映されます。";
 "Notification Center" = "通知センター";
 "Use NotificationNanny's Notification Center" = "NotificationNanny の通知センターを使用";
-"Automatically remove notifications older than the 25 newest" = "最新の25件より古い通知を自動的に削除";
+"Automatically remove each app's notifications past its 25 newest" = "各アプリの最新25件より古い通知を自動的に削除";
 "List" = "リスト";
 "App filter above your notifications" = "通知の上にアプリのフィルタを表示";
 "A row of apps above the list; click one to see only its notifications." = "リストの上にアプリが並びます。クリックすると、そのアプリの通知だけを表示します。";

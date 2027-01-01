@@ -196,9 +196,10 @@ struct CustomBannerView: View {
     /// Redraw at the new scale rather than stretching a previous render.
     var scale: CGFloat
     let animation: BannerAnimation
-    let tint: Color
-    let textColor: Color?
-    let redactContent: Bool
+    /// Settings edits restyle a banner already up; see CustomBannerManager.restyle.
+    var tint: Color
+    var textColor: Color?
+    var redactContent: Bool
     let controller: BannerAnimationController
     let onDismiss: () -> Void
     let onOpen: () -> Void
@@ -1038,6 +1039,10 @@ final class CustomBannerManager {
         let panel: NSPanel
         let controller: BannerAnimationController
         var dismissTimer: DispatchSourceTimer?
+        /// When the armed timer fires (system uptime).
+        var dismissAt: Double?
+        /// Time left when a hold paused the timer; see holdOpen and release.
+        var heldRemaining: Double?
         let onUnderlyingDismiss: (() -> Void)?
         /// Its time is up: the overlay goes, the notification stays.
         let onExpire: (() -> Void)?
@@ -1112,14 +1117,18 @@ final class CustomBannerManager {
         var entry = Entry(panel: panel, controller: controller,
                           onUnderlyingDismiss: onUnderlyingDismiss, onExpire: onExpire,
                           hosting: hosting, scale: s)
-        if autoDismissSeconds > 0 {
-            let timer = DispatchSource.makeTimerSource(queue: .main)
-            timer.schedule(deadline: .now() + autoDismissSeconds)
-            timer.setEventHandler { [weak self] in self?.expire(key: key) }
-            timer.resume()
-            entry.dismissTimer = timer
-        }
         active[key] = entry
+        if autoDismissSeconds > 0 { arm(key, after: autoDismissSeconds) }
+    }
+
+    private func arm(_ key: CFHashCode, after seconds: Double) {
+        active[key]?.dismissTimer?.cancel()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + seconds)
+        timer.setEventHandler { [weak self] in self?.expire(key: key) }
+        timer.resume()
+        active[key]?.dismissTimer = timer
+        active[key]?.dismissAt = ProcessInfo.processInfo.systemUptime + seconds
     }
 
     /// Starts the overlay's exit before anything waits on Notification Center.
@@ -1167,11 +1176,34 @@ final class CustomBannerManager {
         entry.hosting.rootView.content = content
     }
 
+    /// Applies the current blur and colours to a banner already up, so turning blur on hides the
+    /// text of banners on screen too. Its deadline is left alone.
+    func restyle(key: CFHashCode, redact: Bool, tint: Color, textColor: Color?) {
+        guard let entry = active[key] else { return }
+        let view = entry.hosting.rootView
+        guard view.redactContent != redact || view.tint != tint || view.textColor != textColor else { return }
+        entry.hosting.rootView.redactContent = redact
+        entry.hosting.rootView.tint = tint
+        entry.hosting.rootView.textColor = textColor
+    }
+
     /// Suspend expiry while interacting; the native banner still controls when it disappears.
     func holdOpen(key: CFHashCode) {
-        active[key]?.dismissTimer?.cancel()
+        guard let entry = active[key], let timer = entry.dismissTimer else { return }
+        timer.cancel()
         active[key]?.dismissTimer = nil
+        active[key]?.heldRemaining = max(0, (entry.dismissAt ?? 0) - ProcessInfo.processInfo.systemUptime)
     }
+
+    /// Ends a hold: the timer resumes with the time that was left, and at least a few seconds so
+    /// the banner doesn't vanish the moment a menu closes.
+    func release(key: CFHashCode) {
+        guard let remaining = active[key]?.heldRemaining else { return }
+        active[key]?.heldRemaining = nil
+        arm(key, after: Self.resumedDismissDelay(remaining: remaining))
+    }
+
+    static func resumedDismissDelay(remaining: Double) -> Double { max(remaining, 3) }
     /// When the overlay's glide ends (system uptime); in the past when it isn't gliding.
     func glideEnd(key: CFHashCode) -> Double { active[key]?.glideEnds ?? 0 }
     /// Where the overlay's panel is right now, partway through a glide included.
@@ -1182,12 +1214,16 @@ final class CustomBannerManager {
         for key in Array(active.keys) {
             active[key]?.dismissTimer?.cancel()
             active[key]?.dismissTimer = nil
-            guard autoDismissSeconds > 0 else { continue }
-            let timer = DispatchSource.makeTimerSource(queue: .main)
-            timer.schedule(deadline: .now() + autoDismissSeconds)
-            timer.setEventHandler { [weak self] in self?.expire(key: key) }
-            timer.resume()
-            active[key]?.dismissTimer = timer
+            guard autoDismissSeconds > 0 else {
+                active[key]?.heldRemaining = nil
+                continue
+            }
+            // A held banner keeps its hold and gets the full time once released.
+            if active[key]?.heldRemaining != nil {
+                active[key]?.heldRemaining = autoDismissSeconds
+            } else {
+                arm(key, after: autoDismissSeconds)
+            }
         }
     }
 
@@ -1234,9 +1270,22 @@ final class CustomBannerManager {
             }
             return
         }
+        let wasGliding = entry.destination != nil
         entry.destination = nil
+        entry.glideEnds = 0
         active[key] = entry
 
+        // A glide still running would keep pulling the panel back towards its old end; a zero
+        // length animation to the new frame replaces it.
+        if wasGliding {
+            let panel = entry.panel
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0
+                panel.animator().setFrame(target, display: false)
+            }
+            entry.hosting.frame = CGRect(origin: .zero, size: target.size)
+            return
+        }
         // Move without resizing when size is unchanged to avoid a synchronous SwiftUI redraw on
         // every drag frame.
         if current.size == target.size {

@@ -117,10 +117,18 @@ final class NotificationActions {
         offeredBefore[id] = Self.appActions(of: el)
         let performed = el.performCustomAction(namedAnyOf: [name])
             || Self.button(named: name, in: el).map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success } == true
-        guard performed else { return false }
+        guard performed else {
+            offeredBefore[id] = nil
+            return false
+        }
         bringForwardLaunches(for: 3)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            guard let field = Self.replyField(in: el) else { then(false); return }
+            // Only a reply needs the actions from before it, to find its send action.
+            guard let field = Self.replyField(in: el) else {
+                self?.offeredBefore[id] = nil
+                then(false)
+                return
+            }
             // A reply keeps the frontmost app frontmost.
             self?.stopLaunchWatch()
             AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
@@ -136,10 +144,13 @@ final class NotificationActions {
         stopLaunchWatch()
         let watch = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
-        ) { note in
+        ) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                   app.activationPolicy == .regular else { return }
             app.activate()
+            // The first launch is the one the action started; an unrelated one after it must not
+            // take the focus from what is being typed.
+            MainActor.assumeIsolated { self?.stopLaunchWatch() }
         }
         launchWatch = watch
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
@@ -167,4 +178,6 @@ final class NotificationActions {
     }
 
     func forget(_ id: String) { offeredBefore[id] = nil }
+
+    func forgetAll() { offeredBefore.removeAll() }
 }

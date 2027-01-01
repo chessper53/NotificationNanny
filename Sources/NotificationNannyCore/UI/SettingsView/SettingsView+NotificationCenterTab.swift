@@ -51,7 +51,7 @@ struct NotificationCenterTabView: View {
         SettingsCard {
             SettingsToggleRow("Use NotificationNanny's Notification Center",
                               isOn: $settings.customNotificationCenter)
-            SettingsToggleRow("Automatically remove notifications older than the 25 newest",
+            SettingsToggleRow("Automatically remove each app's notifications past its 25 newest",
                               isOn: $settings.pruneOldNotifications)
             SettingsNote("NotificationNanny can show its own list when you click the clock, in place of the Notification Center panel. Your notifications stay in Notification Center: this is another view of them, and everything you do in it goes back there.")
 
