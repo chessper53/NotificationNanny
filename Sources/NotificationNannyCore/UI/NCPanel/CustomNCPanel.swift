@@ -409,7 +409,8 @@ struct CustomNCPanelView: View {
                     .padding(.top, sections.isEmpty ? 0 : (NCPanelMetrics.widgetsAbove - NCPanelMetrics.rowGap) * s)
                     .padding(.bottom, NCPanelMetrics.rowGap * s)
                 }
-                Footer(takeover: takeover, hasContent: !sections.isEmpty || !takeover.widgets.isEmpty)
+                Footer(takeover: takeover, hasContent: !sections.isEmpty || !takeover.widgets.isEmpty,
+                       filtered: filter == nil ? nil : sections)
             }
             .environment(\.panelScale, s)
             // Rows move together when one grows, shrinks, comes or goes; animated row by row, a
@@ -610,6 +611,8 @@ private struct PillButton: View {
 private struct Footer: View {
     @ObservedObject var takeover: NCPanelTakeover
     let hasContent: Bool
+    /// The sections shown while the app filter is on; the clear button then clears only them.
+    let filtered: [NCPanelSnapshot.Section]?
     @Environment(\.panelScale) private var s
     @State private var clearFrame: CGRect = .zero
 
@@ -624,7 +627,12 @@ private struct Footer: View {
                 }
                 if let clear = footer.clear {
                     RoundButton(symbol: "xmark", size: NCPanelMetrics.footerHeight) {
-                        takeover.showClearMenu(at: CGPoint(x: clearFrame.minX, y: clearFrame.maxY + 4 * s))
+                        // Notification Center's menu clears every app, so a filtered list skips it.
+                        if let filtered {
+                            for section in filtered { takeover.clearAll(section) }
+                        } else {
+                            takeover.showClearMenu(at: CGPoint(x: clearFrame.minX, y: clearFrame.maxY + 4 * s))
+                        }
                     }
                     .help(clear)
                     .accessibilityLabel(clear)
