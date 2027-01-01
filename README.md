@@ -60,7 +60,7 @@ Click the bell icon in your menu bar and grant Accessibility permission. Update 
 
 <p align="center">
   <img src="docs/screenshots/position.webp" width="270" alt="Position settings: drag the banner on a preview of your screen" />
-  <img src="docs/screenshots/banner.webp" width="270" alt="Banner settings: scale, background and text color, animation" />
+  <img src="docs/screenshots/banner.webp" width="270" alt="Banner settings: scale, background color and its strength, text color, animation" />
   <img src="docs/screenshots/notification-center.webp" width="270" alt="Notification Center settings: your own panel, its position and widgets" />
 </p>
 
