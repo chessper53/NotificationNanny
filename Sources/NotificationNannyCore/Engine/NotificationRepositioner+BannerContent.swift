@@ -11,13 +11,11 @@ extension NotificationRepositioner {
     }
 
     func extractBannerContent(from element: AXUIElement, knownAppName: String?) -> BannerContent? {
-        var ref: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, "AXAttributedDescription" as CFString, &ref) == .success,
-              let val = ref, CFGetTypeID(val) == CFAttributedStringGetTypeID() else { return nil }
-
-        let rawStr = CFAttributedStringGetString((val as! CFAttributedString)) as String
-        let str = cleanAXString(rawStr)
-        guard !str.isEmpty else { return nil }
+        // The description may be missing, empty or a plain string while the labelled lines are
+        // already readable; either is enough.
+        let str = cleanAXString(element.stringAttribute("AXAttributedDescription") ?? "")
+        let lines = element.identifiedTextValues()
+        guard !str.isEmpty || lines["title"] != nil else { return nil }
 
         let parsedAppName: String
         let textPart: String
@@ -25,17 +23,16 @@ extension NotificationRepositioner {
             parsedAppName = String(str[str.startIndex..<commaRange.lowerBound])
             textPart = String(str[commaRange.upperBound...])
         } else {
-            parsedAppName = knownAppName ?? str
+            parsedAppName = knownAppName ?? (str.isEmpty ? "Notification" : str)
             textPart = str
         }
         var appName = knownAppName ?? parsedAppName
 
         // Prefer labelled lines for an exact subtitle boundary; older layouts use description
         // heuristics.
-        let lines = element.identifiedTextValues()
         var content: BannerContent
         if let title = lines["title"] {
-            if knownAppName == nil {
+            if knownAppName == nil, !str.isEmpty {
                 appName = AppNameResolver.appName(fromDescription: str, title: title) ?? appName
             }
             content = BannerContent(appName: appName, title: title, subtitle: lines["subtitle"] ?? "",

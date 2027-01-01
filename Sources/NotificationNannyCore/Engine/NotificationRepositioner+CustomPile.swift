@@ -47,10 +47,14 @@ extension NotificationRepositioner {
     /// Whether the host's banners are drawn as overlays rather than moved natively; see MixedPile.
     func hostNeedsOverlays(_ window: AXUIElement, screen: NSScreen) -> Bool {
         guard let settings, hasIdentifiedBanners(window) else { return false }
-        let banners = liveBannerGroups(in: window).map { group in
+        let live = liveBannerGroups(in: window)
+        let banners = live.map { group in
             (custom: settings.shouldUseCustomBanner(forGroupID: group), anchor: pileAnchor(forGroupID: group, fallback: screen))
         }
-        return MixedPile.needsOverlays(hidesOne: hostsHiddenBanner(window), banners: banners)
+        let retired = self.banners(in: window).compactMap(\.id)
+            .filter { closedBannerIDs.contains($0) || expiredBannerIDs.contains($0) }.count
+        let hides = MixedPile.hidesSome(hiddenByGroup: hostsHiddenBanner(window), retired: retired, live: live.count)
+        return MixedPile.needsOverlays(hidesOne: hides, banners: banners)
     }
 
     func overlayKey(_ bannerID: String) -> CFHashCode {
@@ -158,7 +162,7 @@ extension NotificationRepositioner {
             let test = test(of: el)
             let name = appName(ofBanner: id, el)
             let shown = customBannerManager.content(key: overlayKey(id))
-            let content = shown == nil || interactingBanners.contains(id)
+            let content = shown == nil || interactingBanners.contains(id) || placeholderBanners.contains(id)
                 ? extractBannerContent(from: el, knownAppName: name) : nil
             var size = el.size() ?? Self.bannerSize
             size.width = overlayWidth(for: id, reading: size.width, now: now)
@@ -232,7 +236,8 @@ extension NotificationRepositioner {
             let placement = anchor.placement
             let origin = placement.position.axStackOrigin(
                 stackSize: pile, screen: anchor.screen,
-                xOffset: CGFloat(placement.xOffset), yOffset: CGFloat(placement.yOffset))
+                xOffset: CGFloat(placement.xOffset), yOffset: CGFloat(placement.yOffset),
+                newestAtBottom: settings.newestBannerAtBottom)
 
             var y = origin.y
             for (id, size) in zip(order, sizes) {
@@ -255,6 +260,10 @@ extension NotificationRepositioner {
                                              width: size.width, height: size.height, scale: scale(item),
                                              glide: !placingFromSettings)
                     if interactingBanners.contains(id), let content = item.content {
+                        customBannerManager.update(key: key, content: content)
+                    } else if placeholderBanners.contains(id), let content = item.content {
+                        // The text became readable after the placeholder was drawn.
+                        placeholderBanners.remove(id)
                         customBannerManager.update(key: key, content: content)
                     }
                 } else {
@@ -303,6 +312,19 @@ extension NotificationRepositioner {
         }
     }
 
+    /// The host is parked already, so an unreadable arrival is invisible until a sweep draws it;
+    /// one may never come without another event. Sweep again shortly, a few times at most: the
+    /// fourth try draws a placeholder.
+    private func retryUnreadable() {
+        guard unreadableRetry == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            self?.unreadableRetry = nil
+            self?.repositionVisibleWindows()
+        }
+        unreadableRetry = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: item)
+    }
+
     /// CustomBannerManager fades a panel out over 0.2 s after its outro.
     private static let overlayFadeOut: Double = 0.2
 
@@ -315,10 +337,21 @@ extension NotificationRepositioner {
             // Retry unreadable content before falling back to a partial overlay.
             let tries = (unreadableBannerSweeps[id] ?? 0) + 1
             unreadableBannerSweeps[id] = tries
-            guard tries > 3 else { return }
+            guard tries > 3 else {
+                retryUnreadable()
+                return
+            }
             let name = appName ?? "Notification"
             content = BannerContent(appName: name, title: name, body: "", appIcon: lookupIcon(for: name))
-            logger.log("Content unreadable after \(tries) sweeps — plain overlay", level: .warn, tag: "Custom")
+            placeholderBanners.insert(id)
+            // Its text may turn up without an event to say so.
+            for delay in [1.0, 2.5, 5.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, self.placeholderBanners.contains(id) else { return }
+                    self.repositionVisibleWindows()
+                }
+            }
+            logger.log("Content unreadable after \(tries) sweeps — plain overlay, read again later", level: .warn, tag: "Custom")
         }
         guard var content else { return }
         unreadableBannerSweeps.removeValue(forKey: id)

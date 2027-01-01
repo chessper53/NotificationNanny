@@ -98,15 +98,27 @@ extension NotificationRepositioner {
     /// Move new windows and settings edits immediately; followPile handles vertical motion of
     /// existing piles.
     func placeNative(_ window: AXUIElement, at t: RepositionTarget) {
-        if !placingFromSettings, nativePiles[CFHash(window)] != nil,
-           let current = window.point(), abs(current.x - t.windowOrigin.x) < 1,
-           abs(current.y - t.windowOrigin.y) > Self.maxFollowStep {
+        if !placingFromSettings, nativePiles[CFHash(window)] != nil, let current = window.point(),
+           Self.followsInsteadOfPlacing(position: t.placement.position, current: current, target: t.windowOrigin,
+                                        parked: Self.isParked(current, size: window.size() ?? t.windowSize)) {
             rememberNativePile(window, target: t)
             followPiles(for: 0.4)
             return
         }
         setWindowPosition(window, to: t.windowOrigin)
         rememberNativePile(window, target: t)
+    }
+
+    /// Whether a native pile that slid vertically is left to the follow timer instead of being
+    /// placed. Only the bottom and middle anchors follow, and a parked window, as auto dismiss
+    /// leaves it at its own X, must be brought back first or a new banner in it stays off screen.
+    static func followsInsteadOfPlacing(position: NotificationPosition, current: CGPoint, target: CGPoint,
+                                        parked: Bool) -> Bool {
+        switch position {
+        case .topLeft, .topCenter, .topRight: return false
+        default: break
+        }
+        return !parked && abs(current.x - target.x) < 1 && abs(current.y - target.y) > maxFollowStep
     }
 
     /// Remember shared hosts only; preserve the lowest banner and active glide across sweeps.

@@ -14,7 +14,7 @@ extension NotificationRepositioner {
     /// Taller AX banner readings are the host window, not a banner.
     static let maxBannerHeight: CGFloat = 600
     private static let bannerInsetFromTopRight = CGPoint(x: 14, y: 14)
-    private static let stackGap: CGFloat = 8
+    static let stackGap: CGFloat = 8
     static let parkPoint = CGPoint(x: -9999, y: 0)
 
     struct RepositionTarget {
@@ -34,7 +34,7 @@ extension NotificationRepositioner {
         return settings.resolvedTargetScreen() ?? fallback()
     }
 
-    func targetOrigin(for window: AXUIElement, stackIndex: Int = 0) -> RepositionTarget? {
+    func targetOrigin(for window: AXUIElement, stackOffset: CGFloat = 0) -> RepositionTarget? {
         guard let settings, settings.isActive else {
             log.debug("targetOrigin: skipped — disabled or snoozed")
             return nil
@@ -132,7 +132,7 @@ extension NotificationRepositioner {
         }
 
         let stackDirection: CGFloat = placement.position.stacksUpward ? -1 : 1
-        let stackYOffset = stackDirection * CGFloat(stackIndex) * (bannerSz.height + Self.stackGap)
+        let stackYOffset = stackDirection * stackOffset
         let bannerTarget = placement.position.axStackOrigin(
             stackSize: CGSize(width: bannerSz.width, height: stackHeight), screen: screen,
             xOffset: CGFloat(placement.xOffset), yOffset: CGFloat(placement.yOffset) + stackYOffset)

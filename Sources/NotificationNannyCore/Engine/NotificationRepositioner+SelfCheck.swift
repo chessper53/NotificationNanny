@@ -178,7 +178,7 @@ extension NotificationRepositioner {
                 let id = banner.identifier
                 // A host whose banners are drawn as overlays stays parked, the test's included.
                 if settings?.shouldUseCustomBanner(forGroupID: nil) == true
-                    || targetOrigin(for: window, stackIndex: 0).map({ hostNeedsOverlays(window, screen: $0.screen) }) == true {
+                    || targetOrigin(for: window, stackOffset: 0).map({ hostNeedsOverlays(window, screen: $0.screen) }) == true {
                     o.handling = .custom
                     o.overlayShown = id.map { customBannerManager.isActive(key: overlayKey($0)) } == true
                         || customBannerManager.isActive(key: CFHash(window))
@@ -206,9 +206,9 @@ extension NotificationRepositioner {
 
     /// Where the engine means the window's pile of banners to be, as one AX rectangle.
     private func expectedSelfCheckFrame(in window: AXUIElement) -> CGRect? {
-        guard let base = targetOrigin(for: window, stackIndex: 0) else { return nil }
-        let index = stackIndex(for: window, baseTarget: base)
-        guard let t = index == 0 ? base : targetOrigin(for: window, stackIndex: index) else { return nil }
+        guard let base = targetOrigin(for: window, stackOffset: 0) else { return nil }
+        let offset = stackOffset(for: window, baseTarget: base)
+        guard let t = offset == 0 ? base : targetOrigin(for: window, stackOffset: offset) else { return nil }
         let top = CGPoint(x: t.windowOrigin.x + t.bannerOffsetInWindow.x,
                           y: t.windowOrigin.y + t.bannerOffsetInWindow.y)
         let frames = banners(in: window).compactMap { ref -> CGRect? in

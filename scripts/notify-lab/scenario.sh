@@ -39,7 +39,7 @@ BACKUP=$LAB/defaults-backup.plist
 # Restore keys individually because defaults import bypasses the preferences cache.
 # Include lastBinaryMtime, which the app writes on launch.
 KEYS=(placementsByDisplayID targetDisplayID targetDisplayUUID autoDismissSeconds redactBannerContent bannerScale
-      hasBannerColor bannerAnimation followActiveScreen holdWhileAsleep pauseWhileStreaming
+      hasBannerColor hasBannerTextColor bannerAnimation followActiveScreen holdWhileAsleep pauseWhileStreaming
       lastBinaryMtime newestBannerAtBottom appGroups avoidNCPanel
       selfCheckLastOS selfCheckLastResult selfCheckPending selfCheckMissRetried selfCheckRearmed)
 NN_MATCH="\.app/Contents/MacOS/NotificationNanny"
@@ -121,6 +121,8 @@ defaults write "$DOMAIN" redactBannerContent -bool NO
 defaults write "$DOMAIN" newestBannerAtBottom -bool $([[ $NEWEST_BOTTOM == 1 ]] && echo YES || echo NO)
 defaults write "$DOMAIN" bannerScale -float "$SCALE"
 defaults write "$DOMAIN" hasBannerColor -bool NO
+# A text colour alone makes every banner custom; runs are native unless the custom flag says otherwise.
+defaults write "$DOMAIN" hasBannerTextColor -bool NO
 defaults write "$DOMAIN" bannerAnimation -string Default
 for key in followActiveScreen holdWhileAsleep pauseWhileStreaming; do
     defaults write "$DOMAIN" "$key" -bool NO

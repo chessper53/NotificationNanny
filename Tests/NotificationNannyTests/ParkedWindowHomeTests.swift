@@ -44,4 +44,33 @@ struct ParkedWindowHomeTests {
     @Test func disconnectedScreen_backToMain() {
         #expect(home(CGPoint(x: -1800, y: 50), small, [builtIn]) == .zero)
     }
+
+    // MARK: Placing a reused native host
+
+    /// Auto dismiss parks the host at its own X; the next banner in it must be placed, not left to
+    /// the follow timer, which never moves top anchors.
+    @Test(arguments: [NotificationPosition.topLeft, .topCenter, .topRight])
+    func parkedHostAtTopAnchor_isPlaced(position: NotificationPosition) {
+        let target = CGPoint(x: 1100, y: 40)
+        #expect(!NotificationRepositioner.followsInsteadOfPlacing(position: position, current: CGPoint(x: 1100, y: -9999),
+                                                                  target: target, parked: true))
+        #expect(!NotificationRepositioner.followsInsteadOfPlacing(position: position, current: CGPoint(x: 1100, y: 80),
+                                                                  target: target, parked: false))
+    }
+
+    @Test func slidingBottomPile_isFollowed_unlessParked() {
+        let target = CGPoint(x: 1100, y: 800)
+        #expect(NotificationRepositioner.followsInsteadOfPlacing(position: .bottomRight, current: CGPoint(x: 1100, y: 760),
+                                                                 target: target, parked: false))
+        #expect(!NotificationRepositioner.followsInsteadOfPlacing(position: .bottomRight, current: CGPoint(x: 1100, y: -9999),
+                                                                  target: target, parked: true))
+    }
+
+    /// Separate windows stack by the heights of those before them, not their own.
+    @Test func separateWindows_stackByTheHeightsAboveThem() {
+        let gap = NotificationRepositioner.stackGap
+        #expect(NotificationRepositioner.stackOffset(above: []) == 0)
+        #expect(NotificationRepositioner.stackOffset(above: [180]) == 180 + gap)
+        #expect(NotificationRepositioner.stackOffset(above: [180, 80]) == 260 + 2 * gap)
+    }
 }

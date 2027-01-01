@@ -51,8 +51,24 @@ extension NotificationRepositioner {
                                     events: [("wake", lastWakeAt), ("screen change", lastScreenChangeAt)])
     }
 
+    /// While the display sleeps with hold on, a banner is parked and queued for wake instead of
+    /// being drawn or timed: every path that places banners asks here first, so a short timeout
+    /// can't run out in the dark. Returns whether the window was held.
+    @discardableResult
+    func holdsForSleep(_ window: AXUIElement) -> Bool {
+        guard let settings, settings.holdWhileAsleep, settings.isActive, isDisplaySleeping,
+              !isPausedByEnvironment(), !isProtectedWidget(window) else { return false }
+        setWindowPosition(window, to: Self.parkPoint)
+        if !pendingWakeWindows.contains(where: { CFEqual($0, window) }) {
+            pendingWakeWindows.append(window)
+        }
+        return true
+    }
+
     private func handleDisplaySleep() {
-        guard settings?.holdWhileAsleep == true else { return }
+        guard let settings, settings.holdWhileAsleep else { return }
+        // Paused, banners are macOS's: parking them now would hide them for the rest of the pause.
+        guard settings.isActive, !isPausedByEnvironment() else { return }
         isDisplaySleeping = true
         logger.log("Display sleeping — holding banners", tag: "System")
         guard let windows = ncWindows() else { return }

@@ -5,15 +5,22 @@ import os
 private let log = Logger(subsystem: "com.notificationnanny", category: "repositioner")
 
 extension NotificationRepositioner {
-    func stackIndex(for window: AXUIElement, baseTarget: RepositionTarget) -> Int {
+    /// How far down (or up, at bottom anchors) a window goes below the separate windows before it
+    /// at its anchor: their own heights and gaps. On macOS before 26 each banner has a window.
+    func stackOffset(for window: AXUIElement, baseTarget: RepositionTarget) -> CGFloat {
         guard let windows = ncWindows() else { return 0 }
-        var count = 0
+        var before: [CGFloat] = []
         for other in windows {
             guard !CFEqual(other, window) else { break }
-            guard let t = targetOrigin(for: other, stackIndex: 0) else { continue }
-            if sameAnchor(t, baseTarget) { count += 1 }
+            guard !allExpired(other), let t = targetOrigin(for: other, stackOffset: 0) else { continue }
+            if sameAnchor(t, baseTarget) { before.append(t.bannerSize.height) }
         }
-        return count
+        return Self.stackOffset(above: before)
+    }
+
+    /// The heights of the windows stacked before one, each with its gap.
+    static func stackOffset(above heights: [CGFloat]) -> CGFloat {
+        heights.reduce(0) { $0 + $1 + stackGap }
     }
 
     func nextGeneration(for key: CFHashCode) -> Int {
@@ -26,15 +33,16 @@ extension NotificationRepositioner {
         generation[key] == gen
     }
 
-    func snapWindow(_ window: AXUIElement, stackIndex: Int = 0,
+    func snapWindow(_ window: AXUIElement, stackOffset: CGFloat = 0,
                             precomputed: RepositionTarget? = nil) {
         let started = DispatchTime.now().uptimeNanoseconds
         defer {
             let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
             nnTiming("snap", ms)
         }
-        log.debug("snapWindow: called stackIndex=\(stackIndex)")
-        guard let t = precomputed ?? targetOrigin(for: window, stackIndex: stackIndex) else {
+        log.debug("snapWindow: called stackOffset=\(stackOffset)")
+        if holdsForSleep(window) { return }
+        guard let t = precomputed ?? targetOrigin(for: window, stackOffset: stackOffset) else {
             log.debug("snapWindow: no target origin, bailing")
             return
         }
@@ -150,24 +158,17 @@ extension NotificationRepositioner {
             noteBannerSeen(in: window)
         }
 
-        log.debug("repositionWindow: computing base target (stackIndex=0)")
-        guard let baseInfo = targetOrigin(for: window, stackIndex: 0), let settings else {
+        log.debug("repositionWindow: computing base target (stackOffset=0)")
+        guard let baseInfo = targetOrigin(for: window, stackOffset: 0), let settings else {
             log.debug("repositionWindow: no base target or no settings — bailing")
             return
         }
 
-        if settings.holdWhileAsleep, isDisplaySleeping {
-            log.debug("repositionWindow: display sleeping — queuing window")
-            setWindowPosition(window, to: Self.parkPoint)
-            if !pendingWakeWindows.contains(where: { CFEqual($0, window) }) {
-                pendingWakeWindows.append(window)
-            }
-            return
-        }
-        let stackIndex = stackIndex(for: window, baseTarget: baseInfo)
-        log.debug("repositionWindow: resolved stackIndex=\(stackIndex)")
-        guard let info = targetOrigin(for: window, stackIndex: stackIndex) else {
-            log.debug("repositionWindow: no target for stackIndex=\(stackIndex) — bailing")
+        if holdsForSleep(window) { return }
+        let stackOffset = stackOffset(for: window, baseTarget: baseInfo)
+        log.debug("repositionWindow: resolved stackOffset=\(stackOffset)")
+        guard let info = targetOrigin(for: window, stackOffset: stackOffset) else {
+            log.debug("repositionWindow: no target for stackOffset=\(stackOffset) — bailing")
             return
         }
 
@@ -192,7 +193,7 @@ extension NotificationRepositioner {
         if useCustomBanner, identified {
             nativePiles.removeValue(forKey: CFHash(window))
             syncCustomPile(window, target: info)
-            scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
+            scheduleHolds(window: window, stackOffset: stackOffset, generation: gen)
             return
         }
         if identified { dismissCustomPile(CFHash(window)) }
@@ -212,7 +213,7 @@ extension NotificationRepositioner {
             if testGroupID != nil && !customBannerManager.isActive(key: key) && customBannerManager.hasActive {
                 logger.log("Test mode: extra NC window parked off-screen", tag: "Custom")
                 hideOffscreen(window, atX: info.windowOrigin.x)
-                scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
+                scheduleHolds(window: window, stackOffset: stackOffset, generation: gen)
                 return
             }
 
@@ -226,7 +227,7 @@ extension NotificationRepositioner {
                                                           position: info.placement.position)
                 customBannerManager.move(key: key, axTopLeft: CGPoint(x: anchoredX, y: bannerAXOrigin.y),
                                          width: scaledWidth, height: info.bannerSize.height * scale)
-                scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
+                scheduleHolds(window: window, stackOffset: stackOffset, generation: gen)
                 return
             }
 
@@ -284,7 +285,7 @@ extension NotificationRepositioner {
                     key: key
                 )
                 if testGroupID == nil { overlayContent[key] = content }
-                scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
+                scheduleHolds(window: window, stackOffset: stackOffset, generation: gen)
                 return
             }
             if attempt < 3 {
@@ -310,7 +311,7 @@ extension NotificationRepositioner {
         }
         placeNative(window, at: info)
 
-        scheduleHolds(window: window, stackIndex: stackIndex, generation: gen)
+        scheduleHolds(window: window, stackOffset: stackOffset, generation: gen)
 
         if settings.autoDismissSeconds > 0, !armAutoDismiss(in: window) {
             log.debug("repositionWindow: no banner identifiers — auto-dismissing the window after \(settings.autoDismissSeconds, format: .fixed(precision: 1))s")
@@ -325,11 +326,11 @@ extension NotificationRepositioner {
         AXUIElementPerformAction(bannerElement, kAXPressAction as CFString)
     }
 
-    private func scheduleHolds(window: AXUIElement, stackIndex: Int, generation gen: Int) {
+    private func scheduleHolds(window: AXUIElement, stackOffset: CGFloat, generation gen: Int) {
         for delay in [0.1, 0.5, 1.0, 2.0] as [Double] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.isCurrentGeneration(gen, for: CFHash(window)) else { return }
-                self.snapWindow(window, stackIndex: stackIndex)
+                self.snapWindow(window, stackOffset: stackOffset)
             }
         }
     }
