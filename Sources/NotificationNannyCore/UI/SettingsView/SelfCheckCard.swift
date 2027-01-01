@@ -3,6 +3,7 @@ import SwiftUI
 /// The last self check and a button to run one, on the Diagnostics tab.
 struct SelfCheckCard: View {
     @ObservedObject var check: SelfCheckController
+    @ObservedObject var settings: AppSettings
     @ObservedObject private var loc = LocalizationManager.shared
     @State private var refused: SelfCheck.Blocker?
 
@@ -28,9 +29,15 @@ struct SelfCheckCard: View {
                 .buttonStyle(.nannySecondary).controlSize(.small)
                 .disabled(check.isRunning)
             }
-            LocalizedText("Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update.")
+            LocalizedText("Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                LocalizedText("Run by itself after macOS updates").font(.callout)
+                Spacer()
+                Toggle("", isOn: $settings.selfCheckAfterUpdates)
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+            }
             resultRow
             if let refused {
                 Text(loc.string(Self.blockerText(refused)))

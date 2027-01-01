@@ -55,6 +55,7 @@ package final class AppSettings: ObservableObject {
         static let newestBannerAtBottom = "newestBannerAtBottom"
         static let settingsAppearance   = "settingsAppearance"
         static let pruneOldNotifications = "pruneOldNotifications"
+        static let selfCheckAfterUpdates = "selfCheckAfterUpdates"
     }
 
     private static let defaultKnownAppsFileURL: URL = {
@@ -216,6 +217,12 @@ package final class AppSettings: ObservableObject {
 
     @Published package var pruneOldNotifications: Bool {
         didSet { defaults.set(pruneOldNotifications, forKey: Key.pruneOldNotifications) }
+    }
+
+    /// Whether the self check runs by itself after a macOS update. Off by default: it shows a
+    /// test banner nobody asked for.
+    @Published package var selfCheckAfterUpdates: Bool {
+        didSet { defaults.set(selfCheckAfterUpdates, forKey: Key.selfCheckAfterUpdates) }
     }
 
     @Published package var autoDismissSeconds: Double {
@@ -485,6 +492,7 @@ package final class AppSettings: ObservableObject {
         self.holdWhileAsleep       = (defaults.object(forKey: Key.holdWhileAsleep) as? Bool) ?? false
         self.redactBannerContent  = (defaults.object(forKey: Key.redactBannerContent) as? Bool) ?? false
         self.pruneOldNotifications = (defaults.object(forKey: Key.pruneOldNotifications) as? Bool) ?? false
+        self.selfCheckAfterUpdates = (defaults.object(forKey: Key.selfCheckAfterUpdates) as? Bool) ?? false
         self.newestBannerAtBottom = (defaults.object(forKey: Key.newestBannerAtBottom) as? Bool) ?? false
         self.autoDismissSeconds    = defaults.double(forKey: Key.autoDismiss)
         let storedScale = defaults.double(forKey: Key.bannerScale)
@@ -905,6 +913,7 @@ package final class AppSettings: ObservableObject {
         var newestBannerAtBottom: Bool?
         /// Missing in older backups, which import it off: cleanup deletes notifications.
         var pruneOldNotifications: Bool?
+        var selfCheckAfterUpdates: Bool?
         var appGroups: [AppGroup]
         /// Optional: backups from before sound groups import with none.
         var soundGroups: [SoundGroup]?
@@ -952,6 +961,7 @@ package final class AppSettings: ObservableObject {
             redactBannerContent: redactBannerContent,
             newestBannerAtBottom: newestBannerAtBottom,
             pruneOldNotifications: pruneOldNotifications,
+            selfCheckAfterUpdates: selfCheckAfterUpdates,
             appGroups: appGroups,
             soundGroups: soundGroups,
             allAppsSound: allAppsSound,
@@ -1075,6 +1085,7 @@ package final class AppSettings: ObservableObject {
         redactBannerContent = imported.redactBannerContent ?? false
         newestBannerAtBottom = imported.newestBannerAtBottom ?? false
         pruneOldNotifications = imported.pruneOldNotifications ?? false
+        selfCheckAfterUpdates = imported.selfCheckAfterUpdates ?? false
         appGroups           = imported.appGroups
         soundGroups         = imported.soundGroups ?? []
         allAppsSound        = imported.allAppsSound

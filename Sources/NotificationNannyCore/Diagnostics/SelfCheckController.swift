@@ -9,6 +9,8 @@ import Foundation
 package final class SelfCheckController: ObservableObject {
     package struct Environment {
         var isEnabled: () -> Bool
+        /// Whether the check runs by itself after a macOS update.
+        var runsAfterUpdates: () -> Bool
         var isSnoozed: () -> Bool
         var hasAccessibility: () -> Bool
         var isAttached: () -> Bool
@@ -47,6 +49,13 @@ package final class SelfCheckController: ObservableObject {
         let os = env.currentOS()
         isDue = store.noteLaunch(on: os)
         guard isDue else { return }
+        guard env.runsAfterUpdates() else {
+            // Turned off: this update goes unchecked, and turning it on waits for the next one.
+            isDue = false
+            store.pending = false
+            logger.log("macOS changed to \(os.version) (\(os.build)); the automatic self check is off", tag: "SelfCheck")
+            return
+        }
         logger.log("macOS changed to \(os.version) (\(os.build)): a self check is due", tag: "SelfCheck")
         considerAutomaticCheck()
     }
@@ -88,7 +97,7 @@ package final class SelfCheckController: ObservableObject {
     }
 
     private func considerAutomaticCheck() {
-        guard isDue, !isScheduled, !isRunning, !waitsForFreshStart else { return }
+        guard isDue, env.runsAfterUpdates(), !isScheduled, !isRunning, !waitsForFreshStart else { return }
         if let blocker {
             if loggedBlocker != blocker {
                 loggedBlocker = blocker
@@ -102,7 +111,8 @@ package final class SelfCheckController: ObservableObject {
             guard let self else { return }
             self.isScheduled = false
             // Conditions may have changed during the delay; the next opportunity tries again.
-            guard self.isDue, self.blocker == nil, self.env.isAttached(), !self.isRunning else { return }
+            guard self.isDue, self.env.runsAfterUpdates(), self.blocker == nil, self.env.isAttached(),
+                  !self.isRunning else { return }
             self.start(.osUpdate)
         }
     }

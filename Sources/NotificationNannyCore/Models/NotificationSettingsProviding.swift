@@ -27,6 +27,7 @@ package protocol NotificationSettingsProviding: AnyObject {
     var holdWhileAsleep: Bool { get }
     var redactBannerContent: Bool { get }
     var pruneOldNotifications: Bool { get }
+    var selfCheckAfterUpdates: Bool { get }
     func effectiveBannerRedaction(for appName: String?) -> Bool
     func effectiveBannerRedaction(forGroupID groupID: UUID?) -> Bool
     var newestBannerAtBottom: Bool { get }

@@ -365,7 +365,8 @@
 "Checking…" = "Verifica in corso…";
 "Self check" = "Autoverifica";
 "Run Self Check" = "Esegui autoverifica";
-"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place. It also runs by itself after a macOS update." = "Invia una notifica di prova e controlla che NotificationNanny la rilevi, la legga e la metta al suo posto. Si avvia anche da sola dopo un aggiornamento di macOS.";
+"Posts one test notification and checks that NotificationNanny sees it, reads it and puts it in place." = "Invia una notifica di prova e controlla che NotificationNanny la rilevi, la legga e la metta al suo posto.";
+"Run by itself after macOS updates" = "Esegui da sola dopo gli aggiornamenti di macOS";
 "Not run yet" = "Non ancora eseguita";
 "Passed on macOS %@" = "Superata su macOS %@";
 "Failed on macOS %@" = "Non superata su macOS %@";
@@ -413,4 +414,4 @@
 "Close" = "Chiudi";
 "Exception groups can match words in a notification." = "I gruppi di eccezioni possono riconoscere parole in una notifica.";
 "Banners from different groups keep their own spots." = "I banner di gruppi diversi mantengono ciascuno la propria posizione.";
-"A check after macOS updates tells you if something broke." = "Un controllo dopo gli aggiornamenti di macOS ti avvisa se qualcosa ha smesso di funzionare.";
+"Background colours show as picked, from glassy to exact." = "I colori di sfondo appaiono come li scegli, dal vetro al colore esatto.";
