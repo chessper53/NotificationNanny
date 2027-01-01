@@ -49,12 +49,13 @@ Click the bell icon in your menu bar and grant Accessibility permission. Update 
 ## What it does
 
 - Drag banners anywhere on a live preview of your screen, with separate positions for each display, or let them follow your cursor.
-- Scale banners from 50% to 250%, tint the background or text, pick an animation, or blur the text for privacy.
-- Group apps and give each group its own position, screen, size, tint and animation.
+- Scale banners from 50% to 250%, tint the background anywhere from glassy to the exact colour, tint the text, pick an animation, or blur the text for privacy.
+- Group apps, or match words in a notification, and give each group its own position, screen, size, tint and animation. A group that matches words can also hide those banners completely.
 - Close banners after 1 to 300 seconds, hold them while your display sleeps, and pause them during screen sharing.
-- Reply right in a custom banner, which keeps the app's own buttons.
+- Reply right in a custom banner, which keeps the app's own buttons, like Join for meetings. Clear a whole pile of banners with one click.
 - Click the clock for a Notification Center of your own. It copies the system's and uses your colours, and you choose its size, side and screen. It can filter by app and show your widgets too.
 - Save up to 5 presets, switch between them in one click, and back up or import your settings.
+- A self check in Diagnostics tells you if a macOS update broke something, and can run by itself after each update.
 - App support in English, French, Spanish, German, Italian, Dutch, Portuguese and Japanese.
 
 <p align="center">
