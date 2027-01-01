@@ -176,7 +176,9 @@ package final class NotificationRepositioner: ObservableObject {
         // Which panel check applies here; see isNCPanelOpen. Untested releases report it.
         let panelSignal = ncExpandedState() == .unsupported ? "no AXExpanded, panel found by focus" : "AXExpanded"
         logger.log("Notification Center panel detection: \(panelSignal)", tag: "AX")
-        repositionVisibleWindows()
+        // At launch this runs while SwiftUI builds the app's scenes. Laying out banners or a
+        // Clear All pill inside that update aborts the app, so banners already up wait a turn.
+        DispatchQueue.main.async { [weak self] in self?.repositionVisibleWindows() }
         startAttachmentWatchdog()
     }
 
