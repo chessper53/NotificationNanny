@@ -1,6 +1,6 @@
 cask "notificationnanny" do
-  version "8.0.7"
-  sha256 "a21b6ae001a80a7b404a8da3a8c6a01bad3bca979c0f09b7d1e3f97b3badcce8"
+  version "8.0.8"
+  sha256 "999b576af034570e58e08159a60b4eb07dce450830c471124dd336575910135d"
 
   url "https://github.com/chessper53/NotificationNanny/releases/download/v#{version}/NotificationNanny-#{version}.zip"
   name "NotificationNanny"
