@@ -1270,9 +1270,22 @@ final class CustomBannerManager {
             }
             return
         }
+        let wasGliding = entry.destination != nil
         entry.destination = nil
+        entry.glideEnds = 0
         active[key] = entry
 
+        // A glide still running would keep pulling the panel back towards its old end; a zero
+        // length animation to the new frame replaces it.
+        if wasGliding {
+            let panel = entry.panel
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0
+                panel.animator().setFrame(target, display: false)
+            }
+            entry.hosting.frame = CGRect(origin: .zero, size: target.size)
+            return
+        }
         // Move without resizing when size is unchanged to avoid a synchronous SwiftUI redraw on
         // every drag frame.
         if current.size == target.size {

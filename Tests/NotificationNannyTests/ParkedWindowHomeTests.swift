@@ -73,4 +73,13 @@ struct ParkedWindowHomeTests {
         #expect(NotificationRepositioner.stackOffset(above: [180]) == 180 + gap)
         #expect(NotificationRepositioner.stackOffset(above: [180, 80]) == 260 + 2 * gap)
     }
+
+    @Test func sweepsDuringASettingsDrag_placeDirectly() {
+        let edit = 100.0
+        #expect(NotificationRepositioner.followsSettingsEdit(now: edit + 0.1, lastEdit: edit))
+        // The settle pass, a quarter second after the last edit, doesn't glide either.
+        #expect(NotificationRepositioner.followsSettingsEdit(now: edit + 0.25, lastEdit: edit))
+        #expect(!NotificationRepositioner.followsSettingsEdit(now: edit + 1, lastEdit: edit))
+        #expect(!NotificationRepositioner.followsSettingsEdit(now: edit, lastEdit: -.infinity))
+    }
 }

@@ -427,6 +427,7 @@ package final class NotificationRepositioner: ObservableObject {
         noteActiveState()
         applyAutoDismissChange()
         placingFromSettings = true
+        lastSettingsPlacement = ProcessInfo.processInfo.systemUptime
         repositionVisibleWindows()
         placingFromSettings = false
         settingsSettleDebouncer.schedule(delay: 0.25) { [weak self] in
@@ -460,6 +461,23 @@ package final class NotificationRepositioner: ObservableObject {
 
     /// Settings drags place immediately rather than gliding.
     var placingFromSettings = false
+    /// When a settings edit last placed banners. Other sweeps during a drag place directly too,
+    /// or their glides lag behind the pointer.
+    var lastSettingsPlacement: Double = -.infinity
+
+    /// Whether a sweep now glides custom banners to their new spots.
+    var glidesCustomBanners: Bool {
+        !placingFromSettings && !Self.followsSettingsEdit(now: ProcessInfo.processInfo.systemUptime,
+                                                           lastEdit: lastSettingsPlacement)
+    }
+
+    /// Whether a sweep at `now` belongs to a settings edit still in progress.
+    nonisolated static func followsSettingsEdit(now: Double, lastEdit: Double) -> Bool {
+        now - lastEdit < settingsEditWindow
+    }
+
+    /// Longer than the settle pass, so it places directly too.
+    nonisolated static let settingsEditWindow: Double = 0.4
 
     private static let burstDelays: [Double] = [0.03, 0.06, 0.1, 0.2, 0.4, 0.8, 1.5, 2.5]
 

@@ -257,7 +257,7 @@ extension NotificationRepositioner {
                                                 textColor: settings.effectiveBannerTextColor)
                     customBannerManager.move(key: key, axTopLeft: topLeft,
                                              width: size.width, height: size.height, scale: scale(item),
-                                             glide: !placingFromSettings)
+                                             glide: glidesCustomBanners)
                     if interactingBanners.contains(id), let content = item.content {
                         customBannerManager.update(key: key, content: content)
                     } else if placeholderBanners.contains(id), let content = item.content {
